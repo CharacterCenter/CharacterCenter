@@ -167,6 +167,9 @@ function buildProject(id, name, type) {
     角色类型: type === 'cg' ? 'cg' : 'person'
   };
   for (const key of CATS.order) p[key] = defaultParamValue(key);
+  p.输出尺寸 = '2K';
+  p.动作选择 = '动作列表';
+  p.输出选择 = '全身正视图';
   p.预览图 = '';
   p.更新时间 = fmtTime(now);
   return p;
@@ -177,6 +180,9 @@ function projectToFile(p) {
   const out = {};
   for (const k of ['角色名', '创建时间', '工程ID', '角色类型']) out[k] = p[k];
   for (const key of CATS.order) out[CATS.categories[key].zh] = p[key];
+  out.输出尺寸 = p.输出尺寸 || '2K';
+  out.动作选择 = p.动作选择 || '动作列表';
+  out.输出选择 = p.输出选择 || '全身正视图';
   out.预览图 = p.预览图 || '';
   out.更新时间 = p.更新时间 || p.创建时间;
   return out;
@@ -185,7 +191,7 @@ function projectToFile(p) {
 /** project.json -> 工程对象（参数 key 映射回内部英文 key） */
 function projectFromFile(raw) {
   const p = {};
-  for (const k of ['角色名', '创建时间', '工程ID', '角色类型', '预览图', '更新时间']) p[k] = raw[k];
+  for (const k of ['角色名', '创建时间', '工程ID', '角色类型', '输出尺寸', '动作选择', '输出选择', '预览图', '更新时间']) p[k] = raw[k];
   for (const key of CATS.order) {
     const zh = CATS.categories[key].zh;
     p[key] = raw[zh] !== undefined ? raw[zh] : raw[key];
@@ -223,6 +229,9 @@ function normalizeProject(p) {
   }
   if (p.预览图 === undefined) p.预览图 = '';
   if (!p.更新时间) p.更新时间 = p.创建时间;
+  if (!['2K', '1K'].includes(p.输出尺寸)) p.输出尺寸 = '2K';
+  if (!p.动作选择) p.动作选择 = '动作列表';
+  if (!['全身正视图', '三视图'].includes(p.输出选择)) p.输出选择 = '全身正视图';
   return p;
 }
 

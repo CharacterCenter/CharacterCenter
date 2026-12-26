@@ -1,6 +1,55 @@
 <template>
   <div class="project">
     <section class="left">
+      <div class="left-bar">
+        <button class="fbtn" @click="openHistory">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
+            <circle cx="8" cy="8" r="6" />
+            <path d="M8 4.6V8l2.3 1.6" stroke-linecap="round" />
+          </svg>
+          历史记录
+          <span class="fb-cnt">{{ state.history.length }}</span>
+        </button>
+        <span class="bar-spacer"></span>
+
+        <div class="pset">
+          <span class="pset-label">输出尺寸</span>
+          <div class="seg">
+            <button
+              v-for="v in SIZE_OPTS"
+              :key="v"
+              class="seg-btn"
+              :class="{ on: outSize === v }"
+              @click="setOutputPreset('输出尺寸', v)"
+            >
+              {{ v }}
+            </button>
+          </div>
+        </div>
+
+        <div class="pset">
+          <span class="pset-label">动作选择</span>
+          <select class="psel" :value="outAction" @change="setOutputPreset('动作选择', $event.target.value)">
+            <option v-for="v in ACTION_OPTS" :key="v" :value="v">{{ v }}</option>
+          </select>
+        </div>
+
+        <div class="pset">
+          <span class="pset-label">输出选择</span>
+          <div class="seg">
+            <button
+              v-for="v in TYPE_OPTS"
+              :key="v"
+              class="seg-btn"
+              :class="{ on: outType === v }"
+              @click="setOutputPreset('输出选择', v)"
+            >
+              {{ v }}
+            </button>
+          </div>
+        </div>
+      </div>
+
       <div class="frame">
         <img
           v-if="previewRel && !imgBroken"
@@ -28,16 +77,6 @@
           </template>
         </div>
 
-        <div class="float tl">
-          <button class="fbtn" @click="openHistory">
-            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
-              <circle cx="8" cy="8" r="6" />
-              <path d="M8 4.6V8l2.3 1.6" stroke-linecap="round" />
-            </svg>
-            历史记录
-            <span class="fb-cnt">{{ state.history.length }}</span>
-          </button>
-        </div>
         <div class="float tr" v-if="previewRel && !imgBroken">
           <button class="fbtn" @click="exportCurrentImage">
             <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
@@ -114,13 +153,21 @@
 
 <script setup>
 import { computed, ref, watch, onUnmounted } from 'vue';
-import { state, dirty, previewRel, generate, go, exportCurrentImage } from '../store';
+import { state, dirty, previewRel, generate, go, exportCurrentImage, setOutputPreset } from '../store';
 import { TYPE_TEXT } from '../lib/params';
 import ParamList from '../components/ParamList.vue';
 import ParamConfig from '../components/ParamConfig.vue';
 
 const cc = window.cc;
 const imgBroken = ref(false);
+
+const SIZE_OPTS = ['2K', '1K'];
+const ACTION_OPTS = ['动作列表'];
+const TYPE_OPTS = ['全身正视图', '三视图'];
+
+const outSize = computed(() => (state.project && state.project.输出尺寸) || '2K');
+const outAction = computed(() => (state.project && state.project.动作选择) || '动作列表');
+const outType = computed(() => (state.project && state.project.输出选择) || '全身正视图');
 
 watch(previewRel, () => {
   imgBroken.value = false;
@@ -201,6 +248,87 @@ function openHistory() {
   gap: 10px;
   background: var(--bg);
 }
+.left-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  padding: 0 8px;
+  border: 1px solid var(--border-soft);
+  border-radius: 3px;
+  background: #252526;
+}
+.bar-spacer {
+  flex: 1;
+  min-width: 0;
+}
+.pset {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.pset-label {
+  font-size: 11px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.seg {
+  display: inline-flex;
+  height: 26px;
+  border: 1px solid #454545;
+  border-radius: 2px;
+  overflow: hidden;
+  background: #1e1e1e;
+}
+.seg-btn {
+  height: 100%;
+  padding: 0 10px;
+  border: none;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 11.5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.1s, color 0.1s;
+}
+.seg-btn + .seg-btn {
+  border-left: 1px solid #3a3a3a;
+}
+.seg-btn:hover {
+  color: #fff;
+  background: var(--bg-hover);
+}
+.seg-btn.on {
+  background: var(--accent-deep);
+  color: #fff;
+}
+.psel {
+  height: 26px;
+  padding: 0 24px 0 9px;
+  border: 1px solid #454545;
+  border-radius: 2px;
+  background-color: #1e1e1e;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath d='M2 3.5L5 6.5L8 3.5' fill='none' stroke='%239a9a9a' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 7px center;
+  color: #cccccc;
+  font-size: 11.5px;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  outline: none;
+}
+.psel:hover,
+.psel:focus {
+  border-color: var(--focus);
+  color: #fff;
+}
+.psel option {
+  background: #252526;
+  color: #cccccc;
+}
 .frame {
   flex: 1;
   min-height: 0;
@@ -280,10 +408,6 @@ function openHistory() {
 .float {
   position: absolute;
   z-index: 3;
-}
-.float.tl {
-  left: 12px;
-  top: 12px;
 }
 .float.tr {
   right: 12px;

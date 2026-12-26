@@ -293,6 +293,13 @@ export async function setQuickValue(key, value) {
   await saveProject(true);
 }
 
+/** 设置工程级输出预设（输出尺寸 / 动作选择 / 输出选择） */
+export async function setOutputPreset(field, value) {
+  if (!state.project || state.project[field] === value) return;
+  state.project[field] = value;
+  await saveProject(true);
+}
+
 /* =============================== 生成 =============================== */
 export async function generate() {
   if (!state.project || state.generating) return;
