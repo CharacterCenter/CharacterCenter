@@ -623,7 +623,7 @@ async function openProjectsFolder() {
 /* ============================ 右：作者卡片 ============================ */
 .author {
   flex: none;
-  padding: 20px 30px 44px;
+  padding: 20px 30px 72px;
   border-top: 1px solid #2e2f31;
 }
 .author-head {
