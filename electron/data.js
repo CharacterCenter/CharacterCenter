@@ -31,6 +31,20 @@ const DEFAULT_SETTINGS = {
     scheduler: 'karras',
     seed: -1
   },
+  // 生成方案：auto = 优先 MiniMax H3 Image，服务器不可用时回退 SD1.5；h3 = 只用 H3；sd15 = 只用 SD1.5
+  engine: {
+    scheme: 'auto',
+    h3: {
+      unet: 'minimax_h3_image_pruned_int8_convrot.safetensors',
+      clip: 'qwen3vl_32b_minimax_h3_int8_convrot.safetensors',
+      vae: 'minimax_h3_image_vae_fp16.safetensors',
+      aspectRatio: '3:4 (Portrait Standard)',
+      megapixels: 2,
+      steps: 6,
+      samplerName: 'euler',
+      scheduler: 'simple'
+    }
+  },
   prompt: {
     extraPositive: '',
     extraNegative: ''
@@ -138,7 +152,7 @@ function defaultParamValue(key) {
   const c = CATS.categories[key];
   if (!c) return '';
   if (c.kind === 'image') return { 类型: '无', 项: '', 微调: '' };
-  if (c.kind === 'select') return c.options[0].value;
+  if (c.kind === 'select') return c.default !== undefined ? c.default : c.options[0].value;
   if (c.kind === 'mode') return { 类型: '选项', 项: c.options[0].value };
   return '';
 }

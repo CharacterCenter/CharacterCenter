@@ -24,7 +24,7 @@
               <path d="M4 17l5-4 4 3 3-2 4 3" />
             </svg>
             <div class="empty-title">尚未生成角色图</div>
-            <div class="empty-sub">在右侧依次「修改」各项参数，完成后点击右下角「生成角色图」</div>
+            <div class="empty-sub">在右侧依次「修改」各项参数（带「必选」标记的项目要先选好），完成后点击右下角「生成角色图」</div>
           </template>
         </div>
 
@@ -131,7 +131,14 @@ const engineText = computed(() => {
 });
 
 const samplerText = computed(() => {
-  const s = state.settings && state.settings.sampler;
+  const st = state.settings;
+  if (!st) return '';
+  const scheme = (st.engine && st.engine.scheme) || 'auto';
+  if (scheme !== 'sd15') {
+    const h = (st.engine && st.engine.h3) || {};
+    return `MiniMax H3 Image · ${h.steps || 6} 步 · ${h.megapixels || 2}MP`;
+  }
+  const s = st.sampler;
   return s ? `${s.width}×${s.height} · ${s.steps} 步 · CFG ${s.cfg}` : '';
 });
 

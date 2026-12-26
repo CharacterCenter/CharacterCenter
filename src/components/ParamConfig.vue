@@ -97,6 +97,9 @@
 
       <!-- 选项类 / 模式类参数 -->
       <template v-else>
+        <div class="required-tip" v-if="c.required">
+          此项为必选项，生成前必须选择；未选择时点击「生成角色图」会提示返回这里。
+        </div>
         <div class="opts">
           <button
             v-for="o in c.options"
@@ -128,7 +131,7 @@
 
 <script setup>
 import { reactive, ref, computed, watch } from 'vue';
-import { state, cancelEdit, confirmParam, pickUpload } from '../store';
+import { state, cancelEdit, confirmParam, pickUpload, notify } from '../store';
 import { CATS, imageValue, modeValue, presetList } from '../lib/params';
 
 const props = defineProps({ paramKey: { type: String, required: true } });
@@ -192,6 +195,10 @@ async function confirm() {
     }
     await confirmParam(key.value, { 类型: draft.类型, 项: draft.类型 === '无' ? '' : draft.项, 微调: draft.微调.trim() });
   } else {
+    if (c.value.kind === 'select' && c.value.required && !String(pick.value || '').trim()) {
+      notify('请先选择「' + c.value.zh + '」', 'error');
+      return;
+    }
     await confirmParam(key.value, pick.value);
   }
 }
@@ -396,6 +403,16 @@ async function confirm() {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+.required-tip {
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: #e2c08d;
+  background: rgba(204, 167, 0, 0.08);
+  border: 1px solid rgba(204, 167, 0, 0.28);
+  border-radius: 2px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
 }
 .opt {
   display: flex;

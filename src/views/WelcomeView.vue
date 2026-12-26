@@ -16,16 +16,30 @@
           <button class="btn lg" @click="importProject()">打开角色工程</button>
         </div>
       </div>
-      <div class="hero-art" aria-hidden="true">
-        <div class="orb o1"></div>
-        <div class="orb o2"></div>
-        <div class="hero-card">
-          <div class="hc-line w60"></div>
-          <div class="hc-line w35"></div>
-          <div class="hc-blocks">
-            <span></span><span></span><span></span><span></span><span></span><span></span>
-          </div>
-          <div class="hc-bar"><i style="width: 72%"></i></div>
+      <div class="hero-art">
+        <div class="hero-card author-card">
+          <div class="ac-kicker">关于作者</div>
+          <div class="ac-sub">关注作者，获取软件更新与使用教程</div>
+          <button class="ac-link" :title="LINKS.git" @click="open(LINKS.git)">
+            <span class="ac-ico">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.93-.89-1.18-.89-1.18-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.23 1.88.87 2.34.67.07-.52.28-.87.5-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.7 7.7 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8z" /></svg>
+            </span>
+            <span class="ac-text">
+              <span class="ac-label">作者 Git</span>
+              <span class="ac-url ellipsis">{{ LINKS.git }}</span>
+            </span>
+            <span class="ac-go">打开 ↗</span>
+          </button>
+          <button class="ac-link" :title="LINKS.bilibili" @click="open(LINKS.bilibili)">
+            <span class="ac-ico">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M17.8 5.2l1.7-1.7a.7.7 0 0 0-1-1L16.4 4.6c-1.4-.5-2.9-.8-4.4-.8s-3 .3-4.4.8L5.5 2.5a.7.7 0 0 0-1 1L6.2 5.2C3.9 6.6 2.4 9 2.4 12v5.2c0 2.6 2.1 4.6 4.6 4.6h10c2.6 0 4.6-2.1 4.6-4.6V12c0-3-1.5-5.4-3.8-6.8zM8 15.7a1.4 1.4 0 1 1 0-2.8 1.4 1.4 0 0 1 0 2.8zm8 0a1.4 1.4 0 1 1 0-2.8 1.4 1.4 0 0 1 0 2.8z" /></svg>
+            </span>
+            <span class="ac-text">
+              <span class="ac-label">作者 Bilibili</span>
+              <span class="ac-url ellipsis">{{ LINKS.bilibili }}</span>
+            </span>
+            <span class="ac-go">打开 ↗</span>
+          </button>
         </div>
       </div>
     </section>
@@ -85,17 +99,6 @@
     </section>
 
     <footer class="foot">
-      <div class="links">
-        <a href="javascript:void(0)" @click="open(LINKS.git)">
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.93-.89-1.18-.89-1.18-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.23 1.88.87 2.34.67.07-.52.28-.87.5-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.7 7.7 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8z" /></svg>
-          作者 Git：<span class="link-text">{{ LINKS.git }}</span>
-        </a>
-        <span class="dot">·</span>
-        <a href="javascript:void(0)" @click="open(LINKS.bilibili)">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M17.8 5.2l1.7-1.7a.7.7 0 0 0-1-1L16.4 4.6c-1.4-.5-2.9-.8-4.4-.8s-3 .3-4.4.8L5.5 2.5a.7.7 0 0 0-1 1L6.2 5.2C3.9 6.6 2.4 9 2.4 12v5.2c0 2.6 2.1 4.6 4.6 4.6h10c2.6 0 4.6-2.1 4.6-4.6V12c0-3-1.5-5.4-3.8-6.8zM8 15.7a1.4 1.4 0 1 1 0-2.8 1.4 1.4 0 0 1 0 2.8zm8 0a1.4 1.4 0 1 1 0-2.8 1.4 1.4 0 0 1 0 2.8z" /></svg>
-          作者 Bilibili：<span class="link-text">{{ LINKS.bilibili }}</span>
-        </a>
-      </div>
       <div class="ver muted">
         数据目录：<span class="mono">{{ state.info.dataRoot }}</span> · v{{ state.info.version }}
       </div>
@@ -167,57 +170,87 @@ function open(url) {
   gap: 8px;
 }
 .hero-art {
-  width: 260px;
-  height: 168px;
-  position: relative;
+  width: 330px;
   flex: none;
-}
-.orb {
-  display: none;
+  align-self: stretch;
+  display: flex;
 }
 .hero-card {
-  position: absolute;
-  inset: 0;
+  flex: 1;
+  min-width: 0;
   background: #1f1f1f;
   border: 1px solid #3c3c3c;
   border-radius: 4px;
-  padding: 14px;
-}
-.hc-line {
-  height: 6px;
-  border-radius: 1px;
-  background: #3c3c3c;
-  margin-bottom: 8px;
-}
-.hc-line.w60 {
-  width: 60%;
-}
-.hc-line.w35 {
-  width: 35%;
-  background: #2f2f2f;
-}
-.hc-blocks {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
   gap: 6px;
-  margin: 14px 0;
 }
-.hc-blocks span {
-  height: 28px;
-  border-radius: 2px;
-  background: #2d2d30;
-  border: 1px solid #3c3c3c;
+.ac-kicker {
+  font-size: 10.5px;
+  letter-spacing: 1.2px;
+  font-weight: 600;
+  color: var(--accent-2);
+  padding: 0 2px;
 }
-.hc-bar {
-  height: 6px;
-  border-radius: 1px;
-  background: #2d2d30;
-  overflow: hidden;
+.ac-sub {
+  font-size: 12px;
+  color: var(--text-3);
+  line-height: 1.55;
+  padding: 0 2px 2px;
 }
-.hc-bar i {
-  display: block;
-  height: 100%;
-  background: var(--accent);
+.ac-link {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 8px 9px;
+  border: 1px solid #333333;
+  border-radius: 3px;
+  background: #252526;
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.1s, background 0.1s;
+}
+.ac-link:hover {
+  border-color: var(--focus);
+  background: #2a2d2e;
+}
+.ac-ico {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  background: rgba(0, 120, 212, 0.16);
+  color: #75beff;
+}
+.ac-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.ac-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #e7e7e7;
+}
+.ac-url {
+  font-size: 11px;
+  color: var(--link);
+}
+.ac-go {
+  flex: none;
+  font-size: 11px;
+  color: var(--text-3);
+}
+.ac-link:hover .ac-go {
+  color: #e7e7e7;
 }
 
 .recent {
@@ -330,41 +363,13 @@ function open(url) {
 
 .foot {
   margin-top: 24px;
-  padding: 16px 2px 12px;
+  padding: 14px 2px 12px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 16px;
   flex-wrap: wrap;
   border-top: 1px solid var(--border-soft);
-}
-.links {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 12.5px;
-  color: var(--text-2);
-  flex-wrap: wrap;
-}
-.links a {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--text-2);
-  text-decoration: none;
-  cursor: pointer;
-}
-.links a:hover {
-  color: #e7e7e7;
-}
-.link-text {
-  color: var(--link);
-}
-.links a:hover .link-text {
-  text-decoration: underline;
-}
-.dot {
-  color: #5a5a5a;
 }
 .ver {
   font-size: 11.5px;

@@ -82,12 +82,72 @@ async function getModels(cfg) {
     controlNets: pick('ControlNetLoader', 'control_net_name'),
     samplers: pick('KSampler', 'sampler_name'),
     schedulers: pick('KSampler', 'scheduler'),
+    unets: pick('UNETLoader', 'unet_name'),
+    clips: pick('CLIPLoader', 'clip_name'),
+    vaes: pick('VAELoader', 'vae_name'),
     nodes: {
       openpose: !!o.OpenposePreprocessor,
-      canny: !!o.Canny
+      canny: !!o.Canny,
+      h3image: !!o.MiniMaxH3ImageConditioning && !!o.ResolutionSelector
     },
     classes: Object.keys(o)
   };
+}
+
+/* =============================== 生成方案 =============================== */
+const H3_DEFAULTS = {
+  unet: 'minimax_h3_image_pruned_int8_convrot.safetensors',
+  clip: 'qwen3vl_32b_minimax_h3_int8_convrot.safetensors',
+  vae: 'minimax_h3_image_vae_fp16.safetensors',
+  aspectRatio: '3:4 (Portrait Standard)',
+  megapixels: 2,
+  steps: 6,
+  samplerName: 'euler',
+  scheduler: 'simple'
+};
+
+function h3Settings(settings) {
+  const h = (settings.engine && settings.engine.h3) || {};
+  const num = (v, d) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : d);
+  return {
+    unet: h.unet || H3_DEFAULTS.unet,
+    clip: h.clip || H3_DEFAULTS.clip,
+    vae: h.vae || H3_DEFAULTS.vae,
+    aspectRatio: h.aspectRatio || H3_DEFAULTS.aspectRatio,
+    megapixels: num(h.megapixels, H3_DEFAULTS.megapixels),
+    steps: num(h.steps, H3_DEFAULTS.steps),
+    samplerName: h.samplerName || H3_DEFAULTS.samplerName,
+    scheduler: h.scheduler || H3_DEFAULTS.scheduler
+  };
+}
+
+/** 当前服务器是否具备 MiniMax H3 Image 本地推理条件 */
+function isH3Available(models, settings) {
+  const h = h3Settings(settings);
+  const nodes = models.nodes || {};
+  const has = (list, v) => Array.isArray(list) && list.includes(v);
+  return !!nodes.h3image && has(models.unets, h.unet) && has(models.clips, h.clip) && has(models.vaes, h.vae);
+}
+
+/** 决定本次实际使用的生成方案：'h3' | 'sd15' */
+function resolveScheme(settings, models) {
+  const scheme = (settings.engine && settings.engine.scheme) || 'auto';
+  if (scheme === 'sd15') return 'sd15';
+  const h = h3Settings(settings);
+  if (scheme === 'h3') {
+    if (!models.nodes || !models.nodes.h3image) {
+      throw new Error('当前 ComfyUI 缺少 MiniMax H3 Image 所需节点（MiniMaxH3ImageConditioning / ResolutionSelector），请把 ComfyUI 升级到 0.50 以上，或在「软件 → 设置」把生成方案改为「自动」或「SD1.5」');
+    }
+    if (!isH3Available(models, settings)) {
+      const miss = [];
+      if (!(models.unets || []).includes(h.unet)) miss.push('UNet 模型 ' + h.unet);
+      if (!(models.clips || []).includes(h.clip)) miss.push('文本编码器 ' + h.clip);
+      if (!(models.vaes || []).includes(h.vae)) miss.push('VAE ' + h.vae);
+      throw new Error('ComfyUI 服务器上找不到 MiniMax H3 Image 需要的模型：' + miss.join('、') + '。请在「软件 → 设置 → 生成方案」中重新选择，或按「帮助 → 模型文件与新手引导」补齐模型');
+    }
+    return 'h3';
+  }
+  return isH3Available(models, settings) ? 'h3' : 'sd15';
 }
 
 async function uploadImage(cfg, absPath, name) {
@@ -345,17 +405,26 @@ const APPEARANCE_PRIORITY = ['skirt', 'top', 'bottom', 'hairstyle', 'headwear', 
 
 /**
  * 生成提示词 + 生成工作流所需的参考图
+ * engine: 'h3' | 'sd15'
  */
-function buildPrompt({ project, settings }) {
+function buildPrompt({ project, settings, engine }) {
   const type = project.角色类型 === 'cg' ? 'cg' : 'person';
+  const isH3 = engine === 'h3';
   const keys = activeKeys(project);
   const details = {};
   const usedParams = {};
   const refs = { pose: null, appearance: null };
 
-  const quality = type === 'cg'
-    ? 'masterpiece, best quality, anime style illustration, cel shading, clean lineart, vibrant colors, detailed eyes, full body, simple background'
-    : 'masterpiece, best quality, photorealistic, realistic photo, raw photo, natural skin texture, soft studio lighting, full body, simple gray background, 8k, ultra detailed';
+  let quality;
+  if (type === 'cg') {
+    quality = isH3
+      ? 'full-body character reference illustration, anime style, clean cel shading, clean lineart, vibrant colors, detailed eyes, plain light gray background, entire figure visible from head to toe, no text, no watermark'
+      : 'masterpiece, best quality, anime style illustration, cel shading, clean lineart, vibrant colors, detailed eyes, full body, simple background';
+  } else {
+    quality = isH3
+      ? 'full-body character reference photograph, photorealistic, natural skin texture, soft even studio lighting, plain light gray studio background, entire figure visible from head to toe, sharp focus, ultra detailed, no text, no watermark'
+      : 'masterpiece, best quality, photorealistic, realistic photo, raw photo, natural skin texture, soft studio lighting, full body, simple gray background, 8k, ultra detailed';
+  }
 
   const parts = [quality];
 
@@ -396,9 +465,13 @@ function buildPrompt({ project, settings }) {
   if (extraPos.trim()) parts.push(extraPos.trim());
 
   const positive = parts.join(', ').replace(/\s*,\s*/g, ', ').replace(/(,\s*)+/g, ', ').trim();
-  let negative = 'lowres, bad anatomy, bad hands, extra fingers, missing fingers, extra limbs, deformed, disfigured, mutated hands, poorly drawn face, text, watermark, signature, username, worst quality, low quality, jpeg artifacts, blurry, cropped, out of frame, nsfw';
-  const extraNeg = (settings.prompt && settings.prompt.extraNegative) || '';
-  if (extraNeg.trim()) negative += ', ' + extraNeg.trim();
+  let negative = '';
+  // MiniMax H3 Image 以 CFG=1 采样，没有负面提示词，避免的内容已写进正向提示词
+  if (!isH3) {
+    negative = 'lowres, bad anatomy, bad hands, extra fingers, missing fingers, extra limbs, deformed, disfigured, mutated hands, poorly drawn face, text, watermark, signature, username, worst quality, low quality, jpeg artifacts, blurry, cropped, out of frame, nsfw';
+    const extraNeg = (settings.prompt && settings.prompt.extraNegative) || '';
+    if (extraNeg.trim()) negative += ', ' + extraNeg.trim();
+  }
 
   return { positive, negative, details, usedParams, refs, keys };
 }
@@ -494,61 +567,121 @@ function buildWorkflow({ prompt, settings, project, uploads, seed }) {
   for (const k of Object.keys(wf).sort((a, b) => Number(a) - Number(b))) ordered[k] = wf[k];
   return ordered;
 }
-
 /* =============================== 生成编排 =============================== */
+function assertRequiredParams(project) {
+  const missing = CATS.order.filter((k) => {
+    const c = CATS.categories[k];
+    if (!c.required) return false;
+    const v = project[k];
+    if (c.kind === 'image') return !(v && v.类型 && v.类型 !== '无' && v.项);
+    if (c.kind === 'mode') return !(v && typeof v === 'object' ? v.项 : v);
+    return !String(v == null ? '' : v).trim();
+  });
+  if (missing.length) {
+    throw new Error(`请先选择「${CATS.categories[missing[0]].zh}」后再生成`);
+  }
+}
+
+/** MiniMax H3 Image（本地）工作流：DiT + Qwen3-VL 文本编码器 + H3 Image VAE，6 步 CFG=1 */
+function buildH3Workflow({ prompt, settings, project, seed }) {
+  const h = h3Settings(settings);
+  return {
+    '1': { class_type: 'UNETLoader', inputs: { unet_name: h.unet, weight_dtype: 'default' } },
+    '2': { class_type: 'CLIPLoader', inputs: { clip_name: h.clip, type: 'minimax', device: 'default' } },
+    '3': { class_type: 'VAELoader', inputs: { vae_name: h.vae } },
+    '4': { class_type: 'ResolutionSelector', inputs: { aspect_ratio: h.aspectRatio, megapixels: h.megapixels, multiple: 32 } },
+    '5': {
+      class_type: 'MiniMaxH3ImageConditioning',
+      inputs: { clip: ['2', 0], vae: ['3', 0], prompt: prompt.positive, width: ['4', 0], height: ['4', 1] }
+    },
+    '6': { class_type: 'ConditioningZeroOut', inputs: { conditioning: ['5', 0] } },
+    '7': {
+      class_type: 'KSampler',
+      inputs: {
+        model: ['1', 0],
+        seed: seed,
+        steps: h.steps,
+        cfg: 1,
+        sampler_name: h.samplerName,
+        scheduler: h.scheduler,
+        positive: ['5', 0],
+        negative: ['6', 0],
+        latent_image: ['5', 1],
+        denoise: 1
+      }
+    },
+    '8': { class_type: 'VAEDecode', inputs: { samples: ['7', 0], vae: ['3', 0] } },
+    '9': { class_type: 'SaveImage', inputs: { images: ['8', 0], filename_prefix: 'CharacterCenter/' + project.工程ID } }
+  };
+}
+
 async function generate({ project, settings, onUpdate }) {
   const notify = (phase, percent) => {
     try { onUpdate({ phase, percent }); } catch (e) { /* ignore */ }
   };
 
   notify('准备提示词与素材', 1);
-  const prompt = buildPrompt({ project, settings });
+  assertRequiredParams(project);
+
   const cfg = settings.comfy;
   const clientId = crypto.randomUUID();
 
-  // 校验依赖节点
+  notify('读取服务器模型列表', 2);
   const models = await getModels(cfg);
-  if (!settings.model.checkpoint) throw new Error('尚未在设置中选择检查点模型');
-  if (!models.checkpoints.includes(settings.model.checkpoint)) {
-    throw new Error(`ComfyUI 服务器上找不到检查点模型「${settings.model.checkpoint}」，请在“设置”中重新选择，或按“帮助 → 模型文件”下载`);
-  }
-  const needPose = settings.model.poseControl && prompt.refs.pose;
-  if (needPose) {
-    if (!models.controlNets.includes(settings.model.poseControlNet)) {
-      throw new Error(`找不到姿势控制模型「${settings.model.poseControlNet}」，请在“设置”中重新选择 ControlNet 模型`);
-    }
-    if (settings.model.posePreprocess && !models.nodes.openpose) {
-      throw new Error('ComfyUI 缺少 OpenposePreprocessor 节点（来自 comfyui_controlnet_aux 插件），无法从姿势参考图提取骨架');
-    }
-  }
-  const needRef = settings.model.refControl && prompt.refs.appearance;
-  if (needRef) {
-    if (!models.controlNets.includes(settings.model.refControlNet)) {
-      throw new Error(`找不到外观参考控制模型「${settings.model.refControlNet}」，请在“设置”中重新选择 ControlNet 模型`);
-    }
-    if (!models.nodes.canny) throw new Error('ComfyUI 缺少 Canny 节点，无法进行外观参考控制');
-  }
+  const scheme = resolveScheme(settings, models);
+  const prompt = buildPrompt({ project, settings, engine: scheme });
 
-  // 上传参考图
-  const uploads = { pose: null, ref: null };
-  const usedRefs = [];
-  if (needPose) {
-    notify('上传姿势参考图', 3);
-    const name = `cc_${project.工程ID}_pose_${Date.now().toString(36)}${path.extname(prompt.refs.pose.abs).toLowerCase()}`;
-    uploads.pose = await uploadImage(cfg, prompt.refs.pose.abs, name);
-    usedRefs.push({ 角色: '姿势参考', 分类: prompt.refs.pose.category, 名称: prompt.refs.pose.name, 文件: uploads.pose });
-  }
-  if (needRef) {
-    notify('上传外观参考图', 5);
-    const name = `cc_${project.工程ID}_ref_${Date.now().toString(36)}${path.extname(prompt.refs.appearance.abs).toLowerCase()}`;
-    uploads.ref = await uploadImage(cfg, prompt.refs.appearance.abs, name);
-    usedRefs.push({ 角色: '外观参考', 分类: prompt.refs.appearance.category, 名称: prompt.refs.appearance.name, 文件: uploads.ref });
+  // 校验 SD1.5 方案所需节点
+  if (scheme === 'sd15') {
+    if (!settings.model.checkpoint) throw new Error('尚未在设置中选择 SD1.5 检查点模型');
+    if (!models.checkpoints.includes(settings.model.checkpoint)) {
+      throw new Error(`ComfyUI 服务器上找不到检查点模型「${settings.model.checkpoint}」，请在“软件 → 设置”中重新选择，或按“帮助 → 模型文件与新手引导”下载`);
+    }
+    const needPoseCheck = settings.model.poseControl && prompt.refs.pose;
+    if (needPoseCheck) {
+      if (!models.controlNets.includes(settings.model.poseControlNet)) {
+        throw new Error(`找不到姿势控制模型「${settings.model.poseControlNet}」，请在“软件 → 设置”中重新选择 ControlNet 模型`);
+      }
+      if (settings.model.posePreprocess && !models.nodes.openpose) {
+        throw new Error('ComfyUI 缺少 OpenposePreprocessor 节点（来自 comfyui_controlnet_aux 插件），无法从姿势参考图提取骨架。可在设置中关闭「姿势控制」，或把生成方案改成 MiniMax H3 Image');
+      }
+    }
+    const needRefCheck = settings.model.refControl && prompt.refs.appearance;
+    if (needRefCheck) {
+      if (!models.controlNets.includes(settings.model.refControlNet)) {
+        throw new Error(`找不到外观参考控制模型「${settings.model.refControlNet}」，请在“软件 → 设置”中重新选择 ControlNet 模型`);
+      }
+      if (!models.nodes.canny) throw new Error('ComfyUI 缺少 Canny 节点，无法进行外观参考控制');
+    }
   }
 
   const seed = Number(settings.sampler.seed) >= 0 ? Math.floor(Number(settings.sampler.seed)) : Math.floor(Math.random() * 2147483647);
-  const workflow = buildWorkflow({ prompt, settings, project, uploads, seed });
+  let workflow;
+  let usedRefs = [];
 
-  notify('提交任务到 ComfyUI', 7);
+  if (scheme === 'h3') {
+    workflow = buildH3Workflow({ prompt, settings, project, seed });
+  } else {
+    const needPose = settings.model.poseControl && prompt.refs.pose;
+    const needRef = settings.model.refControl && prompt.refs.appearance;
+    // 上传参考图
+    const uploads = { pose: null, ref: null };
+    if (needPose) {
+      notify('上传姿势参考图', 3);
+      const name = `cc_${project.工程ID}_pose_${Date.now().toString(36)}${path.extname(prompt.refs.pose.abs).toLowerCase()}`;
+      uploads.pose = await uploadImage(cfg, prompt.refs.pose.abs, name);
+      usedRefs.push({ 角色: '姿势参考', 分类: prompt.refs.pose.category, 名称: prompt.refs.pose.name, 文件: uploads.pose });
+    }
+    if (needRef) {
+      notify('上传外观参考图', 5);
+      const name = `cc_${project.工程ID}_ref_${Date.now().toString(36)}${path.extname(prompt.refs.appearance.abs).toLowerCase()}`;
+      uploads.ref = await uploadImage(cfg, prompt.refs.appearance.abs, name);
+      usedRefs.push({ 角色: '外观参考', 分类: prompt.refs.appearance.category, 名称: prompt.refs.appearance.name, 文件: uploads.ref });
+    }
+    workflow = buildWorkflow({ prompt, settings, project, uploads, seed });
+  }
+
+  notify(scheme === 'h3' ? '提交任务到 ComfyUI（MiniMax H3 Image）' : '提交任务到 ComfyUI（SD1.5）', 7);
   const submitted = await submitPrompt(cfg, workflow, clientId);
   const promptId = submitted.prompt_id;
 
@@ -562,11 +695,28 @@ async function generate({ project, settings, onUpdate }) {
     throw new Error('ComfyUI 返回的结果不是有效的图片数据');
   }
 
-  const record = data.writeHistory(project.工程ID, buffer, {
-    角色名: project.角色名,
-    params: prompt.usedParams,
-    prompts: { 正向提示词: prompt.positive, 负向提示词: prompt.negative },
-    sampler: {
+  let samplerMeta;
+  if (scheme === 'h3') {
+    const h = h3Settings(settings);
+    samplerMeta = {
+      生成方案: 'MiniMax H3 Image（本地）',
+      种子: seed,
+      步数: h.steps,
+      CFG: 1,
+      画幅比例: h.aspectRatio,
+      分辨率: `${h.megapixels} MP`,
+      采样器: h.samplerName,
+      调度器: h.scheduler,
+      UNet模型: h.unet,
+      文本编码器: h.clip,
+      VAE: h.vae,
+      任务ID: promptId
+    };
+  } else {
+    const needPose = settings.model.poseControl && prompt.refs.pose;
+    const needRef = settings.model.refControl && prompt.refs.appearance;
+    samplerMeta = {
+      生成方案: 'SD1.5 + ControlNet',
       种子: seed,
       步数: settings.sampler.steps,
       CFG: settings.sampler.cfg,
@@ -578,12 +728,19 @@ async function generate({ project, settings, onUpdate }) {
       姿势控制: needPose ? `OpenPose (${settings.model.poseStrength})` : '未启用',
       外观参考控制: needRef ? `${settings.model.refControlNet} (${settings.model.refStrength})` : '未启用',
       任务ID: promptId
-    },
+    };
+  }
+
+  const record = data.writeHistory(project.工程ID, buffer, {
+    角色名: project.角色名,
+    params: prompt.usedParams,
+    prompts: { 正向提示词: prompt.positive, 负向提示词: prompt.negative },
+    sampler: samplerMeta,
     图片: image.filename,
     refs: usedRefs
   });
 
-  return { record, prompt, workflow, seed };
+  return { record, prompt, workflow, seed, scheme };
 }
 
 module.exports = {
@@ -592,6 +749,10 @@ module.exports = {
   getObjectInfo,
   buildPrompt,
   buildWorkflow,
+  buildH3Workflow,
+  h3Settings,
+  isH3Available,
+  resolveScheme,
   resolveImageParam,
   activeKeys,
   generate,

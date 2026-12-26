@@ -19,8 +19,9 @@
         <div class="p-title">
           <span>{{ CATS[key].zh }}</span>
           <span v-if="hasRefine(key)" class="tag mini">微调</span>
+          <span v-if="isMissing(state.project, key)" class="tag mini warn-tag">必选</span>
         </div>
-        <div class="p-value ellipsis">{{ valueText(state.project, state.presets, key) }}</div>
+        <div class="p-value ellipsis" :class="{ missing: isMissing(state.project, key) }">{{ valueText(state.project, state.presets, key) }}</div>
       </div>
       <span class="modify">修改</span>
     </button>
@@ -30,7 +31,7 @@
 <script setup>
 import { computed, reactive } from 'vue';
 import { state, startEdit } from '../store';
-import { CATS, visibleKeys, valueText, imageValue, findPreset } from '../lib/params';
+import { CATS, visibleKeys, valueText, imageValue, findPreset, isMissing } from '../lib/params';
 
 const cc = window.cc;
 const broken = reactive({});
@@ -166,6 +167,13 @@ function hasRefine(key) {
 .p-value {
   font-size: 12px;
   color: var(--text-3);
+}
+.p-value.missing {
+  color: #e2c08d;
+}
+.tag.mini.warn-tag {
+  color: #e2c08d;
+  background: rgba(204, 167, 0, 0.16);
 }
 .modify {
   flex: none;

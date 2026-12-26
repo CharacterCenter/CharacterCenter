@@ -55,6 +55,16 @@ export function baseName(p) {
   return parts[parts.length - 1];
 }
 
+/** 必填参数（如年龄）是否尚未选择 */
+export function isMissing(project, key) {
+  const c = CATS[key];
+  if (!c || !c.required) return false;
+  const v = project[key];
+  if (c.kind === 'image') return !(v && v.类型 && v.类型 !== '无' && v.项);
+  if (c.kind === 'mode') return !(v && typeof v === 'object' ? v.项 : v);
+  return !String(v == null ? '' : v).trim();
+}
+
 /** 参数当前值的展示文字 */
 export function valueText(project, presets, key) {
   const c = CATS[key];
@@ -69,7 +79,9 @@ export function valueText(project, presets, key) {
     return c.noneLabel || '无';
   }
   if (c.kind === 'mode') return modeValue(project, key);
-  return project[key] || '';
+  const v = project[key];
+  if (!v && c.required) return c.placeholder || '请选择';
+  return v || '';
 }
 
 export function valueSource(project, key) {

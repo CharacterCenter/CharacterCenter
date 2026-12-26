@@ -47,6 +47,9 @@
     "age": {
       "zh": "年龄",
       "kind": "select",
+      "default": "",
+      "required": true,
+      "placeholder": "请选择",
       "options": [
         { "value": "幼年", "tags": "child, kid, elementary school student" },
         { "value": "少年", "tags": "teenager, teen, adolescent" },

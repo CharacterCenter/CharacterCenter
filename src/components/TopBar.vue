@@ -137,7 +137,7 @@ const menus = [
   {
     name: '帮助',
     items: [
-      { label: '使用 ComfyUI 作为引擎需要的模型文件', action: () => go('models') }
+      { label: '新手帮助与模型文件', action: () => go('models') }
     ]
   }
 ];
@@ -218,7 +218,7 @@ onBeforeUnmount(() => {
   position: relative;
 }
 .menu-btn {
-  height: 26px;
+  height: 30px;
   padding: 0 9px;
   border: none;
   border-radius: 3px;

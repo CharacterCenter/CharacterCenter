@@ -1,5 +1,5 @@
 import { reactive, computed } from 'vue';
-import { CATS, ORDER, imageValue } from './lib/params';
+import { CATS, ORDER, imageValue, isMissing } from './lib/params';
 
 const cc = window.cc;
 
@@ -269,6 +269,14 @@ export async function setQuickValue(key, value) {
 export async function generate() {
   if (!state.project || state.generating) return;
   if (!state.settings) return;
+  // 必选参数（年龄）未选择时，提示并直接打开该项配置
+  const missing = ORDER.filter((k) => isMissing(state.project, k));
+  if (missing.length) {
+    const k = missing[0];
+    notify('请先选择「' + CATS[k].zh + '」', 'error');
+    await startEdit(k);
+    return;
+  }
   if (dirty.value) {
     const ok = await saveProject(true);
     if (!ok) return;

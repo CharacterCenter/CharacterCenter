@@ -112,7 +112,7 @@
             </div>
             <pre class="prompt pos">{{ focus.数据.提示词?.正向提示词 }}</pre>
           </div>
-          <div class="d-sec">
+          <div class="d-sec" v-if="focus.数据.提示词?.负向提示词">
             <div class="sec-label">
               负向提示词
               <button class="copy-btn" @click="copy(focus.数据.提示词?.负向提示词)">复制</button>
