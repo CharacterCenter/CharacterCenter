@@ -218,6 +218,8 @@ function normalizeProject(p) {
       };
     }
     if (c.kind === 'mode' && typeof p[key] !== 'object') p[key] = { 类型: '选项', 项: String(p[key]) };
+    // 旧版选项值（如年龄的 幼年/少年/…）自动换算为新版选项值
+    if (c.kind === 'select' && c.legacy && c.legacy[p[key]] !== undefined) p[key] = c.legacy[p[key]];
   }
   if (p.预览图 === undefined) p.预览图 = '';
   if (!p.更新时间) p.更新时间 = p.创建时间;

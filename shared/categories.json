@@ -1,9 +1,9 @@
 {
   "order": [
+    "age",
+    "gender",
     "headwear",
     "hairstyle",
-    "gender",
-    "age",
     "face",
     "outfitType",
     "top",
@@ -51,12 +51,19 @@
       "required": true,
       "placeholder": "请选择",
       "options": [
-        { "value": "幼年", "tags": "child, kid, elementary school student" },
-        { "value": "少年", "tags": "teenager, teen, adolescent" },
-        { "value": "青年", "tags": "young adult, in her early twenties" },
-        { "value": "中年", "tags": "middle-aged, in her forties" },
-        { "value": "老年", "tags": "elderly, old person, silver hair" }
+        { "value": "1-12岁", "tags": "child, kid, elementary school student" },
+        { "value": "13-17岁", "tags": "teenager, teen, adolescent" },
+        { "value": "18-35岁", "tags": "young adult, in her early twenties" },
+        { "value": "36-59岁", "tags": "middle-aged, in her forties" },
+        { "value": "60-100岁", "tags": "elderly, old person, silver hair" }
       ],
+      "legacy": {
+        "幼年": "1-12岁",
+        "少年": "13-17岁",
+        "青年": "18-35岁",
+        "中年": "36-59岁",
+        "老年": "60-100岁"
+      },
       "hint": "角色的年龄段"
     },
     "face": {
