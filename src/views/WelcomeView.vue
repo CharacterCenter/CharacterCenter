@@ -10,6 +10,14 @@
           <span class="count-pill" v-if="state.recent.length">{{ state.recent.length }}</span>
           <span class="spacer"></span>
           <span class="muted small" v-if="state.recent.length">封面取自每个工程最新生成的一张角色图</span>
+          <div class="view-toggle" v-if="state.recent.length" role="group" aria-label="切换工程视图">
+            <button class="vt-btn" :class="{ active: mode === 'grid' }" title="阵列视图" @click="mode = 'grid'">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="2" width="5.2" height="5.2" rx="1" /><rect x="8.8" y="2" width="5.2" height="5.2" rx="1" /><rect x="2" y="8.8" width="5.2" height="5.2" rx="1" /><rect x="8.8" y="8.8" width="5.2" height="5.2" rx="1" /></svg>
+            </button>
+            <button class="vt-btn" :class="{ active: mode === 'row' }" title="行视图" @click="mode = 'row'">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.2 4h11.6M2.2 8h11.6M2.2 12h11.6" /></svg>
+            </button>
+          </div>
         </div>
 
         <div v-if="!state.recent.length" class="empty">
@@ -23,6 +31,66 @@
           <div class="empty-title">还没有角色工程</div>
           <div class="empty-desc">点击右侧「新建角色工程」，输入角色名并选择类型（真人 / CG）即可开始</div>
           <button class="btn primary flat-btn" @click="go('new')">新建第一个角色工程</button>
+        </div>
+
+        <div v-else-if="mode === 'grid'" class="grid">
+          <div
+            class="proj"
+            v-for="p in state.recent"
+            :key="p.工程ID"
+            role="button"
+            tabindex="0"
+            @click="openProject(p.工程ID)"
+            @keydown.enter="openProject(p.工程ID)"
+          >
+            <div class="cover">
+              <img
+                v-if="p.封面 && !broken[p.工程ID]"
+                :src="cc.fileUrl(p.封面, p.更新时间)"
+                :alt="p.角色名"
+                loading="lazy"
+                @error="broken[p.工程ID] = true"
+              />
+              <div v-else class="cover-fallback">
+                <div class="cf-ico">
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3">
+                    <rect x="3" y="4" width="18" height="16" rx="2" />
+                    <circle cx="12" cy="10" r="2.4" />
+                    <path d="M7 17.5c1.2-2.4 3-3.6 5-3.6s3.8 1.2 5 3.6" />
+                  </svg>
+                </div>
+                <span>尚未生成角色图</span>
+              </div>
+              <span class="type-badge" :class="p.角色类型 === 'cg' ? 'cg' : 'person'">{{ TYPE_TEXT[p.角色类型] }}</span>
+              <div class="card-acts">
+                <button class="pact sm" title="浏览工程目录" @click.stop="openProjectDir(p.工程ID)">
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M1.8 4.4c0-.6.5-1.1 1.1-1.1h3l1.3 1.4h5.9c.6 0 1.1.5 1.1 1.1v5.8c0 .6-.5 1.1-1.1 1.1H2.9c-.6 0-1.1-.5-1.1-1.1V4.4z" />
+                  </svg>
+                </button>
+                <button class="pact sm danger" title="删除角色工程" @click.stop="deleteProjectCard(p)">
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M2.5 4.2h11M6.2 4.2V2.8h3.6v1.4M4 4.2l.7 8.6c.05.6.5 1 1.1 1h4.4c.6 0 1.05-.4 1.1-1l.7-8.6M6.6 6.8v4.4M9.4 6.8v4.4" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div class="proj-info">
+              <div class="proj-name ellipsis">{{ p.角色名 }}</div>
+              <div class="proj-id" :title="'工程文件夹 ID：' + p.工程ID">
+                <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M1.8 4.4c0-.6.5-1.1 1.1-1.1h3l1.3 1.4h5.9c.6 0 1.1.5 1.1 1.1v5.8c0 .6-.5 1.1-1.1 1.1H2.9c-.6 0-1.1-.5-1.1-1.1V4.4z" />
+                </svg>
+                <span class="pid-key">ID</span>
+                <span class="pid-val mono ellipsis">{{ p.工程ID }}</span>
+              </div>
+              <div class="proj-meta">
+                <span>{{ p.图片数量 }} 张图</span>
+                <span class="dot">·</span>
+                <span>{{ p.创建时间 }}</span>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div v-else class="plist">
@@ -186,13 +254,15 @@
 </template>
 
 <script setup>
-import { reactive } from 'vue';
+import { reactive, ref } from 'vue';
 import { state, go, openProject, importProject, openProjectDir, deleteProjectCard, notify } from '../store';
 import { TYPE_TEXT } from '../lib/params';
 import { LINKS } from '../lib/links';
 
 const cc = window.cc;
 const broken = reactive({});
+/** 左侧工程视图：grid 阵列（默认）/ row 行视图 */
+const mode = ref('grid');
 
 function open(url) {
   cc.app.openExternal(url);
@@ -277,6 +347,155 @@ async function openProjectsFolder() {
 }
 .small {
   font-size: 12px;
+}
+.view-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid #343537;
+  border-radius: 4px;
+  background: #232426;
+  flex: none;
+}
+.vt-btn {
+  width: 26px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: #8a8a8a;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+.vt-btn:hover {
+  color: #e7e7e7;
+}
+.vt-btn.active {
+  background: #0078d4;
+  color: #fff;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+  gap: 16px;
+  padding-bottom: 12px;
+}
+.proj {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #343537;
+  border-radius: 6px;
+  background: #232426;
+  overflow: hidden;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.14s ease;
+}
+.proj:hover,
+.proj:focus-visible {
+  border-color: #4fc1ff;
+  outline: none;
+}
+.cover {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  background: #1a1b1d;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.cover-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #6b6b6b;
+  font-size: 12px;
+  background: #1c1d1f;
+  width: 100%;
+  height: 100%;
+}
+.cf-ico {
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: #252628;
+  color: #6f7a85;
+}
+.grid .type-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+}
+.card-acts {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+.proj:hover .card-acts,
+.proj:focus-within .card-acts {
+  opacity: 1;
+}
+.proj-info {
+  padding: 10px 12px 11px;
+  border-top: 1px solid #2e2f31;
+  min-width: 0;
+}
+.proj-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: #f0f0f0;
+  letter-spacing: 0.2px;
+}
+.grid .proj-id {
+  margin-top: 5px;
+}
+.proj-meta {
+  display: flex;
+  gap: 6px;
+  font-size: 11px;
+  color: #8f8f8f;
+  margin-top: 4px;
+}
+.proj-meta .dot {
+  color: #5f5f5f;
+}
+.pact.sm {
+  width: 26px;
+  height: 26px;
+  background: rgba(24, 25, 27, 0.78);
+  border-color: rgba(70, 71, 75, 0.6);
+  color: #cfcfcf;
+}
+.pact.sm:hover {
+  background: #2f3135;
+  border-color: #46474b;
+  color: #fff;
+}
+.pact.sm.danger:hover {
+  background: #4a2226;
+  border-color: #6b3034;
+  color: #ff9a9a;
 }
 
 .empty {
@@ -623,7 +842,7 @@ async function openProjectsFolder() {
 /* ============================ 右：作者卡片 ============================ */
 .author {
   flex: none;
-  padding: 20px 30px 72px;
+  padding: 20px 30px 100px;
   border-top: 1px solid #2e2f31;
 }
 .author-head {
