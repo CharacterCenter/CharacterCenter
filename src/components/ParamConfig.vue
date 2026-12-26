@@ -119,11 +119,11 @@
           选择「有腿部可视」后会出现「腿部穿着」参数；选择「无腿部可视」时由长裤 / 长裙遮挡腿部。
         </div>
       </template>
-    </div>
 
-    <div class="pcfg-foot">
-      <button class="btn primary foot-btn" @click="confirm">确认</button>
-      <button class="btn foot-btn" @click="cancelEdit()">取消</button>
+      <div class="pcfg-foot">
+        <button class="btn primary foot-btn" @click="confirm">确认</button>
+        <button class="btn foot-btn" @click="cancelEdit()">取消</button>
+      </div>
     </div>
   </div>
 </template>
@@ -477,13 +477,11 @@ async function confirm() {
   line-height: 1.6;
 }
 .pcfg-foot {
-  flex: none;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 16px 2px 20px;
-  margin-top: 4px;
-  border-top: 1px solid var(--border-soft);
+  padding: 16px 2px 12px;
+  margin-top: 12px;
 }
 .foot-btn {
   width: 100%;
