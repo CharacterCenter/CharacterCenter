@@ -91,10 +91,10 @@
         <ParamList v-else />
       </div>
 
-      <div class="r-foot">
+      <div class="r-foot" v-if="!state.activeParam">
         <button class="btn primary gen-btn" :disabled="state.generating" @click="generate">
           <i v-if="state.generating" class="spin light"></i>
-          <svg v-else width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+          <svg v-else width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
             <path d="M8 1.8l1.6 3.9 4 .4-3 2.7.9 3.9L8 10.6l-3.5 2.1.9-3.9-3-2.7 4-.4z" stroke-linejoin="round" />
           </svg>
           {{ state.generating ? '生成中 ' + state.job.percent + '%' : '生成角色图' }}
@@ -457,10 +457,15 @@ function openHistory() {
 }
 .gen-btn {
   width: 100%;
-  height: 34px;
-  font-size: 13px;
-  font-weight: 500;
-  border-radius: 2px;
+  height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  border-radius: 4px;
 }
 .foot-meta {
   margin-top: 8px;

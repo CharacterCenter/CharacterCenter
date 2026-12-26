@@ -122,9 +122,8 @@
     </div>
 
     <div class="pcfg-foot">
-      <button class="btn" @click="cancelEdit()">取消</button>
-      <span class="spacer"></span>
-      <button class="btn primary" @click="confirm">确认</button>
+      <button class="btn primary foot-btn" @click="confirm">确认</button>
+      <button class="btn foot-btn" @click="cancelEdit()">取消</button>
     </div>
   </div>
 </template>
@@ -480,10 +479,18 @@ async function confirm() {
 .pcfg-foot {
   flex: none;
   display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-top: 12px;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 2px 20px;
   margin-top: 4px;
   border-top: 1px solid var(--border-soft);
+}
+.foot-btn {
+  width: 100%;
+  height: 44px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  border-radius: 4px;
 }
 </style>
