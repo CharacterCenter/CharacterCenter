@@ -33,20 +33,6 @@
             打开工程文件夹
           </button>
         </div>
-        <div class="stats">
-          <div class="stat">
-            <div class="stat-num">{{ state.recent.length }}</div>
-            <div class="stat-label">角色工程</div>
-          </div>
-          <div class="stat">
-            <div class="stat-num">{{ totalImages }}</div>
-            <div class="stat-label">已生成角色图</div>
-          </div>
-          <div class="stat">
-            <div class="stat-num scheme">{{ schemeText }}</div>
-            <div class="stat-label">当前生成方案</div>
-          </div>
-        </div>
       </div>
 
       <aside class="author">
@@ -158,7 +144,7 @@
 </template>
 
 <script setup>
-import { reactive, computed } from 'vue';
+import { reactive } from 'vue';
 import { state, go, openProject, importProject, notify } from '../store';
 import { TYPE_TEXT } from '../lib/params';
 import { LINKS } from '../lib/links';
@@ -175,16 +161,6 @@ async function openProjectsFolder() {
   if (err) notify('无法打开工程文件夹：' + err, 'error');
 }
 
-const totalImages = computed(() =>
-  state.recent.reduce((sum, p) => sum + (Number(p.图片数量) || 0), 0)
-);
-
-const schemeText = computed(() => {
-  const scheme = state.settings && state.settings.engine ? state.settings.engine.scheme : 'auto';
-  if (scheme === 'h3') return 'MiniMax H3';
-  if (scheme === 'sd15') return 'SD1.5';
-  return '自动 · 优先 H3';
-});
 </script>
 
 <style scoped>
@@ -264,7 +240,6 @@ const schemeText = computed(() => {
 .hero-actions {
   display: flex;
   gap: 10px;
-  margin-bottom: 24px;
 }
 .cta {
   height: 36px;
@@ -302,38 +277,6 @@ const schemeText = computed(() => {
   border-color: #55565a;
   color: #fff;
 }
-.stats {
-  display: flex;
-  align-items: stretch;
-  max-width: 560px;
-  border-top: 1px solid #313235;
-}
-.stat {
-  flex: 1;
-  min-width: 0;
-  padding: 14px 18px 0 0;
-}
-.stat + .stat {
-  padding-left: 18px;
-  border-left: 1px solid #313235;
-}
-.stat-num {
-  font-size: 20px;
-  font-weight: 700;
-  line-height: 1.2;
-  color: #ffffff;
-}
-.stat-num.scheme {
-  font-size: 16px;
-  line-height: 24px;
-  color: #4fc1ff;
-}
-.stat-label {
-  margin-top: 2px;
-  font-size: 11.5px;
-  color: #8a8a8a;
-}
-
 /* ============================ 作者卡片（Adobe 式扁平块面） ============================ */
 .author {
   width: 348px;
