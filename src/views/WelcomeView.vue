@@ -1,134 +1,143 @@
 <template>
   <div class="welcome scroll">
-    <!-- ============ 首屏 ============ -->
-    <section class="hero">
-      <div class="hero-left">
-        <div class="eyebrow">
-          <span class="eb-mark"></span>
-          <span>AI 角色中心</span>
-          <span class="eb-sep"></span>
-          <span class="eb-en">CHARACTER CENTER</span>
+    <div class="layout">
+      <!-- ============ 左：工程列表 ============ -->
+      <section class="projects">
+        <div class="sec-head">
+          <span class="sec-bar"></span>
+          <div class="sec-title">最近的工程</div>
+          <span class="count-pill" v-if="state.recent.length">{{ state.recent.length }}</span>
+          <span class="spacer"></span>
+          <span class="muted small" v-if="state.recent.length">封面取自每个工程最新生成的一张角色图</span>
         </div>
-        <h1>欢迎使用 <span class="brand">CharacterCenter</span></h1>
-        <p class="sub">
-          通过自定义参考图或预设参考图，完成角色外观的搭配与调整，把参数与素材转成提示词与工作流，
-          交由 ComfyUI 引擎生成角色参考图，同样适合作为游戏角色图素材。
-        </p>
-        <div class="hero-actions">
-          <button class="btn primary lg cta" @click="go('new')">
-            <svg width="15" height="15" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
-            新建角色工程
-          </button>
-          <button class="btn lg cta-ghost" @click="importProject()">
-            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M1.8 4.4c0-.6.5-1.1 1.1-1.1h3l1.3 1.4h5.9c.6 0 1.1.5 1.1 1.1v5.8c0 .6-.5 1.1-1.1 1.1H2.9c-.6 0-1.1-.5-1.1-1.1V4.4z" />
-            </svg>
-            打开角色工程
-          </button>
-          <button class="btn lg cta-ghost" title="在资源管理器中打开 CharacterCenterData/projects" @click="openProjectsFolder">
-            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M1.8 4.4c0-.6.5-1.1 1.1-1.1h3l1.3 1.4h5.9c.6 0 1.1.5 1.1 1.1v5.8c0 .6-.5 1.1-1.1 1.1H2.9c-.6 0-1.1-.5-1.1-1.1V4.4z" />
-              <path d="M1.8 6.6h12.4" />
-            </svg>
-            打开工程文件夹
-          </button>
-        </div>
-      </div>
 
-      <aside class="author">
-        <div class="author-head">
-          <div class="author-mark">CC</div>
-          <div class="author-titles">
-            <div class="author-kicker">ABOUT THE AUTHOR</div>
-            <div class="author-title">关于作者</div>
+        <div v-if="!state.recent.length" class="empty">
+          <div class="empty-icon">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4">
+              <rect x="3" y="4" width="18" height="16" rx="2" />
+              <circle cx="9" cy="10" r="1.7" />
+              <path d="M4 17l5-4 4 3 3-2 4 3" />
+            </svg>
           </div>
+          <div class="empty-title">还没有角色工程</div>
+          <div class="empty-desc">点击右侧「新建角色工程」，输入角色名并选择类型（真人 / CG）即可开始</div>
+          <button class="btn primary flat-btn" @click="go('new')">新建第一个角色工程</button>
         </div>
-        <p class="author-desc">关注作者，获取软件更新与使用教程。</p>
-        <div class="author-links">
-          <button class="alink" :title="LINKS.git" @click="open(LINKS.git)">
-            <span class="alink-ico git">
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.93-.89-1.18-.89-1.18-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.23 1.88.87 2.34.67.07-.52.28-.87.5-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.7 7.7 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8z" /></svg>
-            </span>
-            <span class="alink-body">
-              <span class="alink-label">作者 Git 仓库</span>
-              <span class="alink-url ellipsis">{{ LINKS.git }}</span>
-            </span>
-            <span class="alink-go">
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5" /></svg>
-            </span>
-          </button>
-          <button class="alink" :title="LINKS.bilibili" @click="open(LINKS.bilibili)">
-            <span class="alink-ico bili">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M17.8 5.2l1.7-1.7a.7.7 0 0 0-1-1L16.4 4.6c-1.4-.5-2.9-.8-4.4-.8s-3 .3-4.4.8L5.5 2.5a.7.7 0 0 0-1 1L6.2 5.2C3.9 6.6 2.4 9 2.4 12v5.2c0 2.6 2.1 4.6 4.6 4.6h10c2.6 0 4.6-2.1 4.6-4.6V12c0-3-1.5-5.4-3.8-6.8zM8 15.7a1.4 1.4 0 1 1 0-2.8 1.4 1.4 0 0 1 0 2.8zm8 0a1.4 1.4 0 1 1 0-2.8 1.4 1.4 0 0 1 0 2.8z" /></svg>
-            </span>
-            <span class="alink-body">
-              <span class="alink-label">作者 Bilibili</span>
-              <span class="alink-url ellipsis">{{ LINKS.bilibili }}</span>
-            </span>
-            <span class="alink-go">
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5" /></svg>
-            </span>
-          </button>
-        </div>
-      </aside>
-    </section>
 
-    <!-- ============ 最近的工程 ============ -->
-    <section class="recent">
-      <div class="sec-head">
-        <span class="sec-bar"></span>
-        <div class="sec-title">最近的工程</div>
-        <span class="count-pill" v-if="state.recent.length">{{ state.recent.length }}</span>
-        <span class="spacer"></span>
-        <span class="muted small" v-if="state.recent.length">封面取自每个工程最新生成的一张角色图</span>
-      </div>
-
-      <div v-if="!state.recent.length" class="empty">
-        <div class="empty-icon">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4">
-            <rect x="3" y="4" width="18" height="16" rx="2" />
-            <circle cx="9" cy="10" r="1.7" />
-            <path d="M4 17l5-4 4 3 3-2 4 3" />
-          </svg>
-        </div>
-        <div class="empty-title">还没有角色工程</div>
-        <div class="empty-desc">点击「新建角色工程」，输入角色名并选择类型（真人 / CG）即可开始</div>
-        <button class="btn primary" @click="go('new')">新建第一个角色工程</button>
-      </div>
-
-      <div v-else class="grid">
-        <button class="proj" v-for="p in state.recent" :key="p.工程ID" @click="openProject(p.工程ID)">
-          <div class="cover">
-            <img
-              v-if="p.封面 && !broken[p.工程ID]"
-              :src="cc.fileUrl(p.封面, p.更新时间)"
-              :alt="p.角色名"
-              loading="lazy"
-              @error="broken[p.工程ID] = true"
-            />
-            <div v-else class="cover-fallback">
-              <div class="cf-ico">
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3">
-                  <rect x="3" y="4" width="18" height="16" rx="2" />
-                  <circle cx="12" cy="10" r="2.4" />
-                  <path d="M7 17.5c1.2-2.4 3-3.6 5-3.6s3.8 1.2 5 3.6" />
-                </svg>
+        <div v-else class="grid">
+          <button class="proj" v-for="p in state.recent" :key="p.工程ID" @click="openProject(p.工程ID)">
+            <div class="cover">
+              <img
+                v-if="p.封面 && !broken[p.工程ID]"
+                :src="cc.fileUrl(p.封面, p.更新时间)"
+                :alt="p.角色名"
+                loading="lazy"
+                @error="broken[p.工程ID] = true"
+              />
+              <div v-else class="cover-fallback">
+                <div class="cf-ico">
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3">
+                    <rect x="3" y="4" width="18" height="16" rx="2" />
+                    <circle cx="12" cy="10" r="2.4" />
+                    <path d="M7 17.5c1.2-2.4 3-3.6 5-3.6s3.8 1.2 5 3.6" />
+                  </svg>
+                </div>
+                <span>尚未生成角色图</span>
               </div>
-              <span>尚未生成角色图</span>
+              <span class="type-badge" :class="p.角色类型 === 'cg' ? 'cg' : 'person'">{{ TYPE_TEXT[p.角色类型] }}</span>
             </div>
-            <span class="type-badge" :class="p.角色类型 === 'cg' ? 'cg' : 'person'">{{ TYPE_TEXT[p.角色类型] }}</span>
+            <div class="proj-info">
+              <div class="proj-name ellipsis">{{ p.角色名 }}</div>
+              <div class="proj-id" :title="'工程文件夹 ID：' + p.工程ID">
+                <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M1.8 4.4c0-.6.5-1.1 1.1-1.1h3l1.3 1.4h5.9c.6 0 1.1.5 1.1 1.1v5.8c0 .6-.5 1.1-1.1 1.1H2.9c-.6 0-1.1-.5-1.1-1.1V4.4z" />
+                </svg>
+                <span class="pid-key">ID</span>
+                <span class="pid-val mono ellipsis">{{ p.工程ID }}</span>
+              </div>
+              <div class="proj-meta">
+                <span>{{ p.图片数量 }} 张图</span>
+                <span class="dot">·</span>
+                <span>{{ p.创建时间 }}</span>
+              </div>
+            </div>
+          </button>
+        </div>
+      </section>
+
+      <!-- ============ 右：欢迎 ============ -->
+      <aside class="side">
+        <section class="hero">
+          <div class="eyebrow">
+            <span class="eb-mark"></span>
+            <span>AI 角色中心</span>
+            <span class="eb-sep"></span>
+            <span class="eb-en">CHARACTER CENTER</span>
           </div>
-          <div class="proj-info">
-            <div class="proj-name ellipsis">{{ p.角色名 }}</div>
-            <div class="proj-meta">
-              <span>{{ p.图片数量 }} 张图</span>
-              <span class="dot">·</span>
-              <span>{{ p.创建时间 }}</span>
+          <h1>欢迎使用 <span class="brand">CharacterCenter</span></h1>
+          <p class="sub">
+            通过自定义参考图或预设参考图，完成角色外观的搭配与调整，把参数与素材转成提示词与工作流，
+            交由 ComfyUI 引擎生成角色参考图，同样适合作为游戏角色图素材。
+          </p>
+          <div class="hero-actions">
+            <button class="btn primary cta" @click="go('new')">
+              <svg width="15" height="15" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+              新建角色工程
+            </button>
+            <button class="btn cta-ghost" @click="importProject()">
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M1.8 4.4c0-.6.5-1.1 1.1-1.1h3l1.3 1.4h5.9c.6 0 1.1.5 1.1 1.1v5.8c0 .6-.5 1.1-1.1 1.1H2.9c-.6 0-1.1-.5-1.1-1.1V4.4z" />
+              </svg>
+              打开角色工程
+            </button>
+            <button class="btn cta-ghost" title="在资源管理器中打开 CharacterCenterData/projects" @click="openProjectsFolder">
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M1.8 4.4c0-.6.5-1.1 1.1-1.1h3l1.3 1.4h5.9c.6 0 1.1.5 1.1 1.1v5.8c0 .6-.5 1.1-1.1 1.1H2.9c-.6 0-1.1-.5-1.1-1.1V4.4z" />
+                <path d="M1.8 6.6h12.4" />
+              </svg>
+              打开工程文件夹
+            </button>
+          </div>
+        </section>
+
+        <aside class="author">
+          <div class="author-head">
+            <div class="author-mark">CC</div>
+            <div class="author-titles">
+              <div class="author-kicker">ABOUT THE AUTHOR</div>
+              <div class="author-title">关于作者</div>
             </div>
           </div>
-        </button>
-      </div>
-    </section>
+          <p class="author-desc">关注作者，获取软件更新与使用教程。</p>
+          <div class="author-links">
+            <button class="alink" :title="LINKS.git" @click="open(LINKS.git)">
+              <span class="alink-ico git">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.93-.89-1.18-.89-1.18-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.23 1.88.87 2.34.67.07-.52.28-.87.5-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.7 7.7 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8z" /></svg>
+              </span>
+              <span class="alink-body">
+                <span class="alink-label">作者 Git 仓库</span>
+                <span class="alink-url ellipsis">{{ LINKS.git }}</span>
+              </span>
+              <span class="alink-go">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5" /></svg>
+              </span>
+            </button>
+            <button class="alink" :title="LINKS.bilibili" @click="open(LINKS.bilibili)">
+              <span class="alink-ico bili">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M17.8 5.2l1.7-1.7a.7.7 0 0 0-1-1L16.4 4.6c-1.4-.5-2.9-.8-4.4-.8s-3 .3-4.4.8L5.5 2.5a.7.7 0 0 0-1 1L6.2 5.2C3.9 6.6 2.4 9 2.4 12v5.2c0 2.6 2.1 4.6 4.6 4.6h10c2.6 0 4.6-2.1 4.6-4.6V12c0-3-1.5-5.4-3.8-6.8zM8 15.7a1.4 1.4 0 1 1 0-2.8 1.4 1.4 0 0 1 0 2.8zm8 0a1.4 1.4 0 1 1 0-2.8 1.4 1.4 0 0 1 0 2.8z" /></svg>
+              </span>
+              <span class="alink-body">
+                <span class="alink-label">作者 Bilibili</span>
+                <span class="alink-url ellipsis">{{ LINKS.bilibili }}</span>
+              </span>
+              <span class="alink-go">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5" /></svg>
+              </span>
+            </button>
+          </div>
+        </aside>
+      </aside>
+    </div>
 
     <footer class="foot">
       <div class="foot-left">
@@ -160,7 +169,6 @@ async function openProjectsFolder() {
   const err = await cc.app.openPath('projects');
   if (err) notify('无法打开工程文件夹：' + err, 'error');
 }
-
 </script>
 
 <style scoped>
@@ -173,238 +181,34 @@ async function openProjectsFolder() {
   flex-direction: column;
 }
 
-/* ============================ 首屏（扁平） ============================ */
-.hero {
-  position: relative;
-  flex: none;
+/* ============================ 左右结构 ============================ */
+.layout {
   width: 100%;
   max-width: 1420px;
   margin: 0 auto;
   display: flex;
-  align-items: center;
-  gap: 36px;
-  padding: 30px 32px 28px;
-  border: 1px solid #343537;
-  border-top: 3px solid #0078d4;
-  border-radius: 6px;
-  background: #252526;
-}
-.hero-left {
-  flex: 1;
-  min-width: 0;
-}
-.eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 14px;
-  color: #4fc1ff;
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.8px;
-}
-.eb-mark {
-  width: 8px;
-  height: 8px;
-  background: #0078d4;
-}
-.eb-sep {
-  width: 1px;
-  height: 10px;
-  background: #4a4b4f;
-}
-.eb-en {
-  font-size: 10.5px;
-  letter-spacing: 1.4px;
-  color: #8a8a8a;
-  font-weight: 600;
-}
-.hero h1 {
-  margin: 0 0 10px;
-  font-size: 34px;
-  line-height: 1.25;
-  font-weight: 700;
-  letter-spacing: 0.2px;
-  color: #ffffff;
-}
-.brand {
-  color: #4fc1ff;
-}
-.sub {
-  margin: 0 0 22px;
-  max-width: 640px;
-  color: #a8a8a8;
-  font-size: 13.5px;
-  line-height: 1.85;
-}
-.hero-actions {
-  display: flex;
-  gap: 10px;
-}
-.cta {
-  height: 36px;
-  padding: 0 18px;
-  font-size: 13px;
-  font-weight: 600;
-  border-radius: 4px;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-}
-.btn.primary.cta {
-  background: #0078d4;
-  border: 1px solid #0078d4;
-  color: #fff;
-}
-.btn.primary.cta:hover {
-  background: #1a8ce8;
-  border-color: #1a8ce8;
-}
-.cta-ghost {
-  height: 36px;
-  padding: 0 18px;
-  font-size: 13px;
-  border-radius: 4px;
-  background: #2d2d30;
-  border: 1px solid #454548;
-  color: #d4d4d4;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-}
-.cta-ghost:hover {
-  background: #37373d;
-  border-color: #55565a;
-  color: #fff;
-}
-/* ============================ 作者卡片（Adobe 式扁平块面） ============================ */
-.author {
-  width: 348px;
-  flex: none;
-  padding: 18px;
-  border-radius: 6px;
-  border: 1px solid #343537;
-  background: #1f2022;
-}
-.author-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 14px;
-}
-.author-mark {
-  width: 46px;
-  height: 46px;
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 6px;
-  background: #0078d4;
-  color: #fff;
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-}
-.author-kicker {
-  font-size: 9.5px;
-  letter-spacing: 1.4px;
-  font-weight: 700;
-  color: #7d7d7d;
-  margin-bottom: 2px;
-}
-.author-title {
-  font-size: 18px;
-  font-weight: 700;
-  color: #ffffff;
-  line-height: 1.3;
-}
-.author-desc {
-  margin: 0 0 14px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid #2e2f31;
-  font-size: 12px;
-  line-height: 1.6;
-  color: #9a9a9a;
-}
-.author-links {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.alink {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  width: 100%;
-  padding: 10px 10px 10px 11px;
-  border: 1px solid #38393c;
-  border-radius: 4px;
-  background: #2a2b2e;
-  color: var(--text);
-  cursor: pointer;
-  text-align: left;
-  transition: background 0.12s, border-color 0.12s;
-}
-.alink:hover {
-  background: #303236;
-  border-color: #4a4b4f;
-}
-.alink-ico {
-  width: 32px;
-  height: 32px;
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 4px;
-  color: #fff;
-}
-.alink-ico.git {
-  background: #3a4654;
-}
-.alink-ico.bili {
-  background: #d95f90;
-}
-.alink-body {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.alink-label {
-  font-size: 13px;
-  font-weight: 600;
-  color: #f0f0f0;
-}
-.alink-url {
-  font-size: 11px;
-  color: #8a8a8a;
-}
-.alink-go {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #7a7a7a;
-  transition: color 0.12s;
-}
-.alink:hover .alink-go {
-  color: #ffffff;
-}
-
-/* ============================ 最近的工程 ============================ */
-.recent {
-  width: 100%;
-  max-width: 1420px;
-  margin: 24px auto 0;
+  align-items: flex-start;
+  gap: 20px;
   flex: 1 0 auto;
 }
+.projects {
+  flex: 1;
+  min-width: 0;
+}
+.side {
+  width: 360px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* ============================ 左：工程列表 ============================ */
 .sec-head {
   display: flex;
   align-items: center;
   gap: 10px;
+  height: 24px;
   margin-bottom: 14px;
 }
 .sec-bar {
@@ -435,7 +239,7 @@ async function openProjectsFolder() {
 .empty {
   border: 1px dashed #3c3d40;
   border-radius: 6px;
-  padding: 46px 20px 42px;
+  padding: 64px 20px 60px;
   text-align: center;
   color: var(--text-2);
   background: #212224;
@@ -462,12 +266,27 @@ async function openProjectsFolder() {
   color: #8f8f8f;
   margin-bottom: 18px;
 }
+.flat-btn {
+  height: 34px;
+  padding: 0 18px;
+  border-radius: 4px;
+  font-weight: 600;
+}
+.btn.primary.flat-btn {
+  background: #0078d4;
+  border-color: #0078d4;
+  color: #fff;
+}
+.btn.primary.flat-btn:hover {
+  background: #1a8ce8;
+  border-color: #1a8ce8;
+}
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(212px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(214px, 1fr));
   gap: 16px;
-  padding-bottom: 10px;
+  padding-bottom: 8px;
 }
 .proj {
   padding: 0;
@@ -550,15 +369,251 @@ async function openProjectsFolder() {
   color: #f0f0f0;
   letter-spacing: 0.2px;
 }
+.proj-id {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+  min-width: 0;
+  color: #8a8a8a;
+  font-size: 11px;
+}
+.pid-key {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  color: #6f6f6f;
+  flex: none;
+}
+.pid-val {
+  color: #9a9a9a;
+  font-size: 11px;
+  min-width: 0;
+}
 .proj-meta {
   display: flex;
   gap: 6px;
   font-size: 11px;
   color: #8f8f8f;
-  margin-top: 3px;
+  margin-top: 4px;
 }
 .proj-meta .dot {
   color: #5f5f5f;
+}
+
+/* ============================ 右：欢迎卡片 ============================ */
+.hero {
+  position: relative;
+  padding: 22px;
+  border: 1px solid #343537;
+  border-top: 3px solid #0078d4;
+  border-radius: 6px;
+  background: #252526;
+}
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 12px;
+  color: #4fc1ff;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+}
+.eb-mark {
+  width: 8px;
+  height: 8px;
+  background: #0078d4;
+  flex: none;
+}
+.eb-sep {
+  width: 1px;
+  height: 10px;
+  background: #4a4b4f;
+}
+.eb-en {
+  font-size: 10px;
+  letter-spacing: 1.2px;
+  color: #8a8a8a;
+  font-weight: 600;
+}
+.hero h1 {
+  margin: 0 0 10px;
+  font-size: 26px;
+  line-height: 1.32;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  color: #ffffff;
+}
+.brand {
+  color: #4fc1ff;
+}
+.sub {
+  margin: 0 0 18px;
+  color: #a8a8a8;
+  font-size: 12.5px;
+  line-height: 1.8;
+}
+.hero-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cta {
+  width: 100%;
+  height: 38px;
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.btn.primary.cta {
+  background: #0078d4;
+  border: 1px solid #0078d4;
+  color: #fff;
+}
+.btn.primary.cta:hover {
+  background: #1a8ce8;
+  border-color: #1a8ce8;
+}
+.cta-ghost {
+  width: 100%;
+  height: 38px;
+  padding: 0 14px;
+  font-size: 13px;
+  border-radius: 4px;
+  background: #2d2d30;
+  border: 1px solid #454548;
+  color: #d4d4d4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.cta-ghost:hover {
+  background: #37373d;
+  border-color: #55565a;
+  color: #fff;
+}
+
+/* ============================ 右：作者卡片 ============================ */
+.author {
+  width: 100%;
+  padding: 16px;
+  border-radius: 6px;
+  border: 1px solid #343537;
+  background: #1f2022;
+}
+.author-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.author-mark {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: #0078d4;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+.author-kicker {
+  font-size: 9.5px;
+  letter-spacing: 1.4px;
+  font-weight: 700;
+  color: #7d7d7d;
+  margin-bottom: 2px;
+}
+.author-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.3;
+}
+.author-desc {
+  margin: 0 0 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #2e2f31;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #9a9a9a;
+}
+.author-links {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.alink {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 9px 8px 10px;
+  border: 1px solid #38393c;
+  border-radius: 4px;
+  background: #2a2b2e;
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.12s, border-color 0.12s;
+}
+.alink:hover {
+  background: #303236;
+  border-color: #4a4b4f;
+}
+.alink-ico {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  color: #fff;
+}
+.alink-ico.git {
+  background: #3a4654;
+}
+.alink-ico.bili {
+  background: #d95f90;
+}
+.alink-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.alink-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #f0f0f0;
+}
+.alink-url {
+  font-size: 11px;
+  color: #8a8a8a;
+}
+.alink-go {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #7a7a7a;
+  transition: color 0.12s;
+}
+.alink:hover .alink-go {
+  color: #ffffff;
 }
 
 /* ============================ 页脚 ============================ */
@@ -573,6 +628,7 @@ async function openProjectsFolder() {
   gap: 16px;
   border-top: 1px solid #2a2b2e;
   color: #7a7a7a;
+  flex: none;
 }
 .foot-left {
   display: flex;
@@ -588,5 +644,14 @@ async function openProjectsFolder() {
 .foot-right {
   font-size: 11px;
   color: #6e6e6e;
+}
+
+@media (max-width: 960px) {
+  .layout {
+    flex-direction: column-reverse;
+  }
+  .side {
+    width: 100%;
+  }
 }
 </style>
