@@ -25,9 +25,9 @@
           <button class="btn primary flat-btn" @click="go('new')">新建第一个角色工程</button>
         </div>
 
-        <div v-else class="grid">
-          <button class="proj" v-for="p in state.recent" :key="p.工程ID" @click="openProject(p.工程ID)">
-            <div class="cover">
+        <div v-else class="plist">
+          <button class="prow" v-for="p in state.recent" :key="p.工程ID" @click="openProject(p.工程ID)">
+            <div class="prow-thumb">
               <img
                 v-if="p.封面 && !broken[p.工程ID]"
                 :src="cc.fileUrl(p.封面, p.更新时间)"
@@ -35,20 +35,19 @@
                 loading="lazy"
                 @error="broken[p.工程ID] = true"
               />
-              <div v-else class="cover-fallback">
-                <div class="cf-ico">
-                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3">
-                    <rect x="3" y="4" width="18" height="16" rx="2" />
-                    <circle cx="12" cy="10" r="2.4" />
-                    <path d="M7 17.5c1.2-2.4 3-3.6 5-3.6s3.8 1.2 5 3.6" />
-                  </svg>
-                </div>
-                <span>尚未生成角色图</span>
+              <div v-else class="thumb-fallback">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3">
+                  <rect x="3" y="4" width="18" height="16" rx="2" />
+                  <circle cx="12" cy="10" r="2.4" />
+                  <path d="M7 17.5c1.2-2.4 3-3.6 5-3.6s3.8 1.2 5 3.6" />
+                </svg>
               </div>
-              <span class="type-badge" :class="p.角色类型 === 'cg' ? 'cg' : 'person'">{{ TYPE_TEXT[p.角色类型] }}</span>
             </div>
-            <div class="proj-info">
-              <div class="proj-name ellipsis">{{ p.角色名 }}</div>
+            <div class="prow-main">
+              <div class="prow-top">
+                <span class="prow-name ellipsis">{{ p.角色名 }}</span>
+                <span class="type-badge" :class="p.角色类型 === 'cg' ? 'cg' : 'person'">{{ TYPE_TEXT[p.角色类型] }}</span>
+              </div>
               <div class="proj-id" :title="'工程文件夹 ID：' + p.工程ID">
                 <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M1.8 4.4c0-.6.5-1.1 1.1-1.1h3l1.3 1.4h5.9c.6 0 1.1.5 1.1 1.1v5.8c0 .6-.5 1.1-1.1 1.1H2.9c-.6 0-1.1-.5-1.1-1.1V4.4z" />
@@ -56,12 +55,15 @@
                 <span class="pid-key">ID</span>
                 <span class="pid-val mono ellipsis">{{ p.工程ID }}</span>
               </div>
-              <div class="proj-meta">
-                <span>{{ p.图片数量 }} 张图</span>
-                <span class="dot">·</span>
-                <span>{{ p.创建时间 }}</span>
-              </div>
             </div>
+            <div class="prow-meta">
+              <span class="pm-count">{{ p.图片数量 }} 张图</span>
+              <span class="pm-dot">·</span>
+              <span class="pm-time">{{ p.创建时间 }}</span>
+            </div>
+            <span class="prow-go">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5" /></svg>
+            </span>
           </button>
         </div>
       </section>
@@ -311,68 +313,77 @@ async function openProjectsFolder() {
   border-color: #1a8ce8;
 }
 
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 16px;
-  padding-bottom: 8px;
-}
-.proj {
-  padding: 0;
+.plist {
   display: flex;
   flex-direction: column;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+.prow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 9px 14px 9px 10px;
   border: 1px solid #343537;
   border-radius: 6px;
   background: #232426;
-  overflow: hidden;
   cursor: pointer;
   text-align: left;
-  transition: border-color 0.14s ease;
+  transition: border-color 0.14s ease, background 0.14s ease;
 }
-.proj:hover {
+.prow:hover {
   border-color: #4fc1ff;
+  background: #26282b;
 }
-.cover {
-  position: relative;
-  aspect-ratio: 4 / 5;
+.prow-thumb {
+  width: 52px;
+  height: 65px;
+  flex: none;
+  border-radius: 4px;
+  overflow: hidden;
   background: #1a1b1d;
+  border: 1px solid #2e2f31;
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
 }
-.cover img {
+.prow-thumb img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
 }
-.cover-fallback {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  color: #6b6b6b;
-  font-size: 12px;
-  background: #1c1d1f;
+.thumb-fallback {
   width: 100%;
   height: 100%;
-}
-.cf-ico {
-  width: 48px;
-  height: 48px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 6px;
-  background: #252628;
-  color: #6f7a85;
+  color: #5e6a75;
+  background: #1c1d1f;
+}
+.prow-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.prow-top {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.prow-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: #f0f0f0;
+  letter-spacing: 0.2px;
 }
 .type-badge {
-  position: absolute;
-  top: 10px;
-  left: 10px;
+  flex: none;
   display: inline-block;
   padding: 2px 8px;
   border-radius: 3px;
@@ -388,21 +399,10 @@ async function openProjectsFolder() {
   background: #5c3f7a;
   color: #eedffa;
 }
-.proj-info {
-  padding: 10px 12px 11px;
-  border-top: 1px solid #2e2f31;
-}
-.proj-name {
-  font-size: 14px;
-  font-weight: 600;
-  color: #f0f0f0;
-  letter-spacing: 0.2px;
-}
 .proj-id {
   display: flex;
   align-items: center;
   gap: 5px;
-  margin-top: 5px;
   min-width: 0;
   color: #8a8a8a;
   font-size: 11px;
@@ -419,15 +419,27 @@ async function openProjectsFolder() {
   font-size: 11px;
   min-width: 0;
 }
-.proj-meta {
+.prow-meta {
+  flex: none;
   display: flex;
+  align-items: center;
   gap: 6px;
-  font-size: 11px;
+  font-size: 11.5px;
   color: #8f8f8f;
-  margin-top: 4px;
 }
-.proj-meta .dot {
+.prow-meta .pm-dot {
   color: #5f5f5f;
+}
+.prow-go {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #6a6a6a;
+  transition: color 0.14s ease;
+}
+.prow:hover .prow-go {
+  color: #4fc1ff;
 }
 
 /* ============================ 右：欢迎卡片 ============================ */
