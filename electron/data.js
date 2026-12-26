@@ -278,6 +278,7 @@ function listHistory(id) {
         id: stem,
         时间: j.时间 || '',
         时间戳: Number(j.时间戳 || stem) || 0,
+        耗时: j.耗时 || '',
         图片: imgFile ? `projects/${id}/history/${imgFile}` : '',
         文件: `projects/${id}/history/${f}`,
         数据: j
@@ -385,6 +386,8 @@ function writeHistory(projectId, imageBuffer, meta) {
     角色名: meta.角色名 || '',
     工程ID: String(projectId),
     图片: imgName,
+    耗时: meta.耗时 || '',
+    耗时秒: meta.耗时秒 || 0,
     使用的参数项: meta.params || {},
     提示词: meta.prompts || {},
     生成参数: meta.sampler || {},
@@ -397,7 +400,7 @@ function writeHistory(projectId, imageBuffer, meta) {
     p.预览图 = `projects/${projectId}/history/${imgName}`;
     writeProject(p);
   } catch (e) { /* ignore */ }
-  return { id: String(ts), 图片: `projects/${projectId}/history/${imgName}`, 时间: record.时间 };
+  return { id: String(ts), 图片: `projects/${projectId}/history/${imgName}`, 时间: record.时间, 耗时: record.耗时 };
 }
 
 module.exports = {

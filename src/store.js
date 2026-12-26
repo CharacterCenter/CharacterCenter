@@ -311,7 +311,7 @@ export async function generate() {
   }
   state.generating = true;
   state.genError = '';
-  state.job = { phase: '准备中…', percent: 0 };
+  state.job = { phase: '准备中…', percent: 0, startedAt: Date.now() };
   const r = await cc.generate.start(state.project.工程ID);
   if (!r.ok) {
     state.generating = false;
@@ -323,9 +323,9 @@ export async function generate() {
 async function onJobEvent(ev) {
   if (!state.project || ev.projectId !== state.project.工程ID) return;
   if (ev.type === 'progress') {
-    state.job = { phase: ev.phase, percent: ev.percent };
+    state.job = { phase: ev.phase, percent: ev.percent, startedAt: state.job.startedAt || Date.now() };
   } else if (ev.type === 'done') {
-    state.job = { phase: '生成完成', percent: 100 };
+    state.job = { phase: '生成完成', percent: 100, startedAt: state.job.startedAt, elapsedMs: Date.now() - (state.job.startedAt || Date.now()) };
     state.generating = false;
     state.genError = '';
     // 重新读取工程与历史，保持与磁盘一致

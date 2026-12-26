@@ -45,6 +45,7 @@
           </div>
           <div class="h-cap">
             <span class="mono">{{ it.时间 }}</span>
+            <span v-if="it.耗时" class="h-dur">耗时 {{ it.耗时 }}</span>
           </div>
         </button>
       </div>
@@ -69,6 +70,7 @@
             <div class="sec-label">生成信息</div>
             <div class="kv">
               <span class="k">生成时间</span><span class="v mono">{{ focus.时间 }}</span>
+              <span class="k">生成耗时</span><span class="v mono">{{ focus.数据.耗时 || '未记录' }}</span>
               <span class="k">角色名</span><span class="v">{{ focus.数据.角色名 || state.project.角色名 }}</span>
               <template v-for="(val, k) in (focus.数据.生成参数 || {})" :key="k">
                 <span class="k">{{ k }}</span><span class="v mono">{{ val }}</span>
@@ -267,6 +269,14 @@ refreshHistory();
   color: var(--text-3);
   text-align: center;
   border-top: 1px solid var(--border-soft);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.h-dur {
+  font-size: 10.5px;
+  color: var(--text-3);
 }
 
 .h-detail {

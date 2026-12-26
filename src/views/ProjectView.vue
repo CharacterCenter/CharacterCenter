@@ -53,7 +53,10 @@
         <div v-if="state.generating" class="prog">
           <div class="prog-top">
             <span class="phase"><i class="spin"></i>{{ state.job.phase || '生成中…' }}</span>
-            <span class="pct mono">{{ state.job.percent }}%</span>
+            <span class="prog-right">
+              <span class="elapsed mono">已用时 {{ elapsedText }}</span>
+              <span class="pct mono">{{ state.job.percent }}%</span>
+            </span>
           </div>
           <div class="bar"><i :style="{ width: state.job.percent + '%' }"></i></div>
           <div class="prog-hint">正在通过 ComfyUI 生成角色参考图，完成后自动保存到工程的 history 文件夹</div>
@@ -110,7 +113,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, ref, watch, onUnmounted } from 'vue';
 import { state, dirty, previewRel, generate, go, exportCurrentImage } from '../store';
 import { TYPE_TEXT } from '../lib/params';
 import ParamList from '../components/ParamList.vue';
@@ -142,9 +145,37 @@ const samplerText = computed(() => {
   return s ? `${s.width}×${s.height} · ${s.steps} 步 · CFG ${s.cfg}` : '';
 });
 
+const now = ref(Date.now());
+let tick = null;
+watch(
+  () => state.generating,
+  (on) => {
+    clearInterval(tick);
+    tick = null;
+    if (on) {
+      now.value = Date.now();
+      tick = setInterval(() => {
+        now.value = Date.now();
+      }, 500);
+    }
+  },
+  { immediate: true }
+);
+onUnmounted(() => clearInterval(tick));
+
+function fmtElapsed(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return m ? `${m} 分 ${String(r).padStart(2, '0')} 秒` : `${s} 秒`;
+}
+
+const elapsedText = computed(() => fmtElapsed(now.value - (state.job.startedAt || now.value)));
+
 const lastInfo = computed(() => {
   const h = state.history[0];
-  return h ? `最近生成 ${h.时间}` : '尚无生成记录';
+  if (!h) return '尚无生成记录';
+  return h.耗时 ? `最近生成 ${h.时间} · 耗时 ${h.耗时}` : `最近生成 ${h.时间}`;
 });
 
 function openHistory() {
@@ -335,9 +366,21 @@ function openHistory() {
   font-size: 12.5px;
   color: #dedede;
 }
+.prog-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+.elapsed {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
 .pct {
   color: var(--link);
   font-size: 12.5px;
+  min-width: 34px;
+  text-align: right;
 }
 .bar {
   height: 6px;

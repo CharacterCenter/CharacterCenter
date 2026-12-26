@@ -615,7 +615,16 @@ function buildH3Workflow({ prompt, settings, project, seed }) {
   };
 }
 
+function formatElapsed(ms) {
+  const sec = Math.max(0, ms / 1000);
+  if (sec < 60) return `${sec.toFixed(1)} 秒`;
+  const m = Math.floor(sec / 60);
+  const s = Math.round(sec - m * 60);
+  return s >= 60 ? `${m + 1} 分 0 秒` : `${m} 分 ${s} 秒`;
+}
+
 async function generate({ project, settings, onUpdate }) {
+  const genStart = Date.now();
   const notify = (phase, percent) => {
     try { onUpdate({ phase, percent }); } catch (e) { /* ignore */ }
   };
@@ -731,16 +740,19 @@ async function generate({ project, settings, onUpdate }) {
     };
   }
 
+  const elapsedMs = Date.now() - genStart;
   const record = data.writeHistory(project.工程ID, buffer, {
     角色名: project.角色名,
     params: prompt.usedParams,
     prompts: { 正向提示词: prompt.positive, 负向提示词: prompt.negative },
     sampler: samplerMeta,
     图片: image.filename,
-    refs: usedRefs
+    refs: usedRefs,
+    耗时: formatElapsed(elapsedMs),
+    耗时秒: Math.round(elapsedMs / 100) / 10
   });
 
-  return { record, prompt, workflow, seed, scheme };
+  return { record, prompt, workflow, seed, scheme, elapsedMs };
 }
 
 module.exports = {
