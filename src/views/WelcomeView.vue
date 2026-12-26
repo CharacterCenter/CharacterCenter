@@ -316,17 +316,17 @@ async function openProjectsFolder() {
 .plist {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding-bottom: 8px;
+  gap: 12px;
+  padding-bottom: 12px;
 }
 .prow {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 20px;
   width: 100%;
-  padding: 9px 14px 9px 10px;
+  padding: 13px 20px 13px 13px;
   border: 1px solid #343537;
-  border-radius: 6px;
+  border-radius: 8px;
   background: #232426;
   cursor: pointer;
   text-align: left;
@@ -337,10 +337,10 @@ async function openProjectsFolder() {
   background: #26282b;
 }
 .prow-thumb {
-  width: 52px;
-  height: 65px;
+  width: 80px;
+  height: 100px;
   flex: none;
-  border-radius: 4px;
+  border-radius: 5px;
   overflow: hidden;
   background: #1a1b1d;
   border: 1px solid #2e2f31;
@@ -363,21 +363,25 @@ async function openProjectsFolder() {
   color: #5e6a75;
   background: #1c1d1f;
 }
+.thumb-fallback svg {
+  width: 26px;
+  height: 26px;
+}
 .prow-main {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 9px;
 }
 .prow-top {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 11px;
   min-width: 0;
 }
 .prow-name {
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
   color: #f0f0f0;
   letter-spacing: 0.2px;
@@ -385,9 +389,9 @@ async function openProjectsFolder() {
 .type-badge {
   flex: none;
   display: inline-block;
-  padding: 2px 8px;
+  padding: 3px 9px;
   border-radius: 3px;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.4px;
 }
@@ -402,13 +406,13 @@ async function openProjectsFolder() {
 .proj-id {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   min-width: 0;
   color: #8a8a8a;
-  font-size: 11px;
+  font-size: 12px;
 }
 .pid-key {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.4px;
   color: #6f6f6f;
@@ -416,15 +420,15 @@ async function openProjectsFolder() {
 }
 .pid-val {
   color: #9a9a9a;
-  font-size: 11px;
+  font-size: 12px;
   min-width: 0;
 }
 .prow-meta {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 11.5px;
+  gap: 8px;
+  font-size: 12.5px;
   color: #8f8f8f;
 }
 .prow-meta .pm-dot {
