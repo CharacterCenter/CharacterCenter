@@ -321,13 +321,15 @@ async function openProjectsFolder() {
 }
 .prow {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   gap: 20px;
   width: 100%;
-  padding: 13px 20px 13px 13px;
+  height: 118px;
+  padding: 0 20px 0 0;
   border: 1px solid #343537;
   border-radius: 8px;
   background: #232426;
+  overflow: hidden;
   cursor: pointer;
   text-align: left;
   transition: border-color 0.14s ease, background 0.14s ease;
@@ -337,13 +339,15 @@ async function openProjectsFolder() {
   background: #26282b;
 }
 .prow-thumb {
-  width: 80px;
-  height: 100px;
+  align-self: stretch;
+  height: 100%;
+  aspect-ratio: 4 / 5;
+  width: auto;
   flex: none;
-  border-radius: 5px;
+  border-radius: 7px 0 0 7px;
   overflow: hidden;
   background: #1a1b1d;
-  border: 1px solid #2e2f31;
+  border-right: 1px solid #2e2f31;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -370,6 +374,7 @@ async function openProjectsFolder() {
 .prow-main {
   flex: 1;
   min-width: 0;
+  align-self: center;
   display: flex;
   flex-direction: column;
   gap: 9px;
@@ -425,6 +430,7 @@ async function openProjectsFolder() {
 }
 .prow-meta {
   flex: none;
+  align-self: center;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -436,6 +442,7 @@ async function openProjectsFolder() {
 }
 .prow-go {
   flex: none;
+  align-self: center;
   display: flex;
   align-items: center;
   justify-content: center;
