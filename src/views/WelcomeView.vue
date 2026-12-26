@@ -179,7 +179,7 @@ async function openProjectsFolder() {
 .welcome {
   height: 100%;
   overflow-y: auto;
-  padding: 20px 32px 0;
+  padding: 0 0 0 32px;
   background: var(--bg);
   display: flex;
   flex-direction: column;
@@ -188,16 +188,15 @@ async function openProjectsFolder() {
 /* ============================ 左右结构 ============================ */
 .layout {
   width: 100%;
-  max-width: 1420px;
-  margin: 0 auto;
   display: flex;
   align-items: stretch;
-  gap: 20px;
+  gap: 0;
   flex: 1 0 auto;
 }
 .left {
   flex: 1;
   min-width: 0;
+  padding: 20px 28px 0 0;
   display: flex;
   flex-direction: column;
 }
@@ -206,16 +205,12 @@ async function openProjectsFolder() {
   min-width: 0;
 }
 .side {
-  width: 360px;
+  width: 420px;
   flex: none;
   display: flex;
   flex-direction: column;
-  border: 1px solid #343537;
-  border-top: 3px solid #0078d4;
-  border-radius: 6px 6px 0 0;
-  border-bottom: none;
-  background: #252526;
-  overflow: hidden;
+  background: #232426;
+  border-left: 1px solid #343537;
 }
 
 /* ============================ 左：工程列表 ============================ */
@@ -423,7 +418,7 @@ async function openProjectsFolder() {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: 22px 22px 20px;
+  padding: 26px 26px 0;
 }
 .hero-spacer {
   flex: 1 1 auto;
@@ -522,9 +517,8 @@ async function openProjectsFolder() {
 /* ============================ 右：作者卡片 ============================ */
 .author {
   flex: none;
-  padding: 16px 22px 20px;
+  padding: 18px 26px 22px;
   border-top: 1px solid #2e2f31;
-  background: #1f2022;
 }
 .author-head {
   display: flex;
@@ -667,10 +661,15 @@ async function openProjectsFolder() {
   .layout {
     flex-direction: column-reverse;
   }
+  .left {
+    padding: 20px 32px 0;
+  }
   .side {
-    width: 100%;
+    width: auto;
+    margin: 0 32px;
+    border-left: none;
+    border-top: 1px solid #343537;
     border-radius: 6px;
-    border-bottom: 1px solid #343537;
   }
   .hero-spacer {
     min-height: 0;
