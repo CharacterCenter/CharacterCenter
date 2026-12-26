@@ -26,7 +26,7 @@
         </div>
 
         <div v-else class="plist">
-          <button class="prow" v-for="p in state.recent" :key="p.工程ID" @click="openProject(p.工程ID)">
+          <div class="prow" v-for="p in state.recent" :key="p.工程ID" role="button" tabindex="0" @click="openProject(p.工程ID)" @keydown.enter="openProject(p.工程ID)">
             <div class="prow-thumb">
               <img
                 v-if="p.封面 && !broken[p.工程ID]"
@@ -61,10 +61,22 @@
               <span class="pm-dot">·</span>
               <span class="pm-time">{{ p.创建时间 }}</span>
             </div>
+            <div class="prow-actions">
+              <button class="pact" title="浏览工程目录" @click.stop="openProjectDir(p.工程ID)">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M1.8 4.4c0-.6.5-1.1 1.1-1.1h3l1.3 1.4h5.9c.6 0 1.1.5 1.1 1.1v5.8c0 .6-.5 1.1-1.1 1.1H2.9c-.6 0-1.1-.5-1.1-1.1V4.4z" />
+                </svg>
+              </button>
+              <button class="pact danger" title="删除角色工程" @click.stop="deleteProjectCard(p)">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M2.5 4.2h11M6.2 4.2V2.8h3.6v1.4M4 4.2l.7 8.6c.05.6.5 1 1.1 1h4.4c.6 0 1.05-.4 1.1-1l.7-8.6M6.6 6.8v4.4M9.4 6.8v4.4" />
+                </svg>
+              </button>
+            </div>
             <span class="prow-go">
               <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5" /></svg>
             </span>
-          </button>
+          </div>
         </div>
       </section>
 
@@ -175,7 +187,7 @@
 
 <script setup>
 import { reactive } from 'vue';
-import { state, go, openProject, importProject, notify } from '../store';
+import { state, go, openProject, importProject, openProjectDir, deleteProjectCard, notify } from '../store';
 import { TYPE_TEXT } from '../lib/params';
 import { LINKS } from '../lib/links';
 
@@ -337,6 +349,41 @@ async function openProjectsFolder() {
 .prow:hover {
   border-color: #4fc1ff;
   background: #26282b;
+}
+.prow:focus-visible {
+  outline: 1px solid #4fc1ff;
+  outline-offset: 1px;
+}
+.prow-actions {
+  flex: none;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 4px;
+}
+.pact {
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: #8f8f8f;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+.pact:hover {
+  background: #2f3135;
+  border-color: #46474b;
+  color: #e7e7e7;
+}
+.pact.danger:hover {
+  background: #3a2224;
+  border-color: #6b3034;
+  color: #ff8a8a;
 }
 .prow-thumb {
   align-self: stretch;

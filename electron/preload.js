@@ -40,7 +40,8 @@ const api = {
     create: (payload) => ipcRenderer.invoke('projects:create', payload),
     open: (id) => ipcRenderer.invoke('projects:open', id),
     save: (project) => ipcRenderer.invoke('projects:save', project),
-    importFolder: () => ipcRenderer.invoke('projects:import')
+    importFolder: () => ipcRenderer.invoke('projects:import'),
+    remove: (id) => ipcRenderer.invoke('projects:delete', id)
   },
   presets: {
     getAll: () => ipcRenderer.invoke('presets:get'),

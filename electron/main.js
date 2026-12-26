@@ -202,6 +202,15 @@ function registerIpc() {
     }
   });
 
+  ipcMain.handle('projects:delete', (_e, id) => {
+    try {
+      data.deleteProject(id);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, message: e.message };
+    }
+  });
+
   ipcMain.handle('projects:import', async () => {
     const r = await dialog.showOpenDialog(mainWindow, {
       title: '打开角色工程（选择工程文件夹）',

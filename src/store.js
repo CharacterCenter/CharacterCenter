@@ -150,6 +150,37 @@ export async function openProject(id) {
   return true;
 }
 
+/** 在资源管理器中打开某个角色工程的文件夹 */
+export async function openProjectDir(id) {
+  const err = await cc.app.openPath('projects/' + id);
+  if (err) notify('无法打开工程文件夹：' + err, 'error');
+}
+
+/** 删除角色工程（含工程文件夹与全部生成记录），二次确认 */
+export async function deleteProjectCard(p) {
+  if (!p) return false;
+  const r = await dialog({
+    title: '删除角色工程',
+    text: '确定要删除「' + p.角色名 + '」吗？将同时删除工程文件夹 ' + p.工程ID + ' 里的全部参数、生成记录与图片，删除后无法恢复。',
+    okText: '删除工程',
+    cancelText: '取消',
+    danger: true
+  });
+  if (r !== true) return false;
+  const res = await cc.projects.remove(p.工程ID);
+  if (!res || !res.ok) {
+    notify('删除失败：' + ((res && res.message) || '未知错误'), 'error');
+    return false;
+  }
+  if (state.project && state.project.工程ID === p.工程ID) {
+    state.project = null;
+    state.snapshot = '';
+  }
+  await refreshRecent();
+  notify('已删除角色工程「' + p.角色名 + '」', 'success');
+  return true;
+}
+
 export async function importProject() {
   const r = await cc.projects.importFolder();
   if (r.canceled) return;
