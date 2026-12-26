@@ -112,7 +112,7 @@
           </div>
           <div class="faq-item">
             <div class="faq-q">跑不动、报显存不足怎么办？</div>
-            <div class="faq-a">H3 的文本编码器很大（Qwen3-VL 32B 量化版），加载时会自动在显存和内存之间调度，服务器内存建议 32GB 以上、显存 12GB 以上。仍不行就在「软件 → 设置 → 方案一」把清晰度降到 1~2 MP，或改用 SD1.5 方案。</div>
+            <div class="faq-a">H3 的文本编码器很大（Qwen3-VL 32B 量化版），加载时会自动在显存和内存之间调度，服务器内存建议 32GB 以上、显存 12GB 以上。仍不行就在「软件 → 设置 → 高级设置 → ③ MiniMax H3 Image」里把清晰度降到 1~2 MP，或改用 SD1.5 方案。</div>
           </div>
           <div class="faq-item">
             <div class="faq-q">这些模型文件从哪来？</div>

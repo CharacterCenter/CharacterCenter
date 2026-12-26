@@ -11,6 +11,27 @@
     </div>
 
     <div class="s-body">
+      <!-- 页面分区：新手 / 高级 -->
+      <div class="tabs">
+        <button class="tab" :class="{ active: tab === 'basic' }" @click="tab = 'basic'">
+          <div class="tab-name">
+            <span class="tab-ico">◉</span>
+            新手设置
+            <span class="tag accent">只需填这两项</span>
+          </div>
+          <div class="tab-desc">连接 ComfyUI、选好生成方案就够用了。跟着下面的步骤做，其余全部保持默认。</div>
+        </button>
+        <button class="tab" :class="{ active: tab === 'advanced' }" @click="tab = 'advanced'">
+          <div class="tab-name">
+            <span class="tab-ico">⚙</span>
+            高级设置
+          </div>
+          <div class="tab-desc">模型文件、ControlNet、采样参数、附加提示词。新手不需要打开，改错了可能出不了图。</div>
+        </button>
+      </div>
+
+      <!-- ============ 新手设置 ============ -->
+      <template v-if="tab === 'basic'">
       <!-- 新手引导 -->
       <section class="quick">
         <div class="q-title">新手三步上手（照着做就行）</div>
@@ -19,7 +40,7 @@
           <li><b>选生成方案：</b>保持默认的「自动（优先 MiniMax H3 Image）」，软件会自动挑服务器上能用的最佳方案，不需要懂模型。</li>
           <li><b>保存并生成：</b>点右上角「保存设置」。回到角色工程页，先在右侧把「年龄」选好，再点「生成角色图」。</li>
         </ol>
-        <div class="q-note">提示：每一项下面灰色小字都写了「这是什么、要不要改」，不确定就保持默认；改完设置一定要点「保存设置」才会生效。</div>
+        <div class="q-note">提示：这一页只需要管下面两块。模型文件、采样步数这类东西都收进了顶部的「高级设置」，不懂完全不用点开；改完设置一定要点「保存设置」才会生效。</div>
       </section>
 
       <!-- ComfyUI 引擎 -->
@@ -110,145 +131,182 @@
           }}{{ form.engine.scheme === 'h3' ? '这个方案会无法生成，请补齐模型或改回「自动」/「SD1.5」。' : '「自动」会改用 SD1.5 方案出图。' }}
         </div>
 
-        <!-- MiniMax H3 Image -->
-        <div class="sub-block" :class="{ disabled: form.engine.scheme === 'sd15' }">
-          <div class="sb-title">方案一 · MiniMax H3 Image（本地推理）</div>
-          <div class="hint sb-desc">
+      </section>
+
+      <section class="adv-tip">
+        <div class="adv-tip-title">更多选项都收在「高级设置」里，新手不用管</div>
+        <div class="adv-tip-body">
+          模型文件名、画幅比例、清晰度、采样步数、ControlNet、SD1.5 参数、附加提示词——这些都已经调好了，不需要动。
+          如果以后想微调，点页面顶部的「高级设置」切换过去即可；切换不会丢失你现在填的内容。
+        </div>
+      </section>
+      </template>
+
+      <!-- ============ 高级设置 ============ -->
+      <template v-else>
+      <section class="adv-note">
+        <b>高级设置</b>：下面每一项都有验证过的默认值，<b>不知道是什么就保持原样</b>。生成方案（自动 / MiniMax H3 / SD1.5）在上方的「新手设置」里选；改完同样要点右上角「保存设置」。
+      </section>
+
+      <!-- H3 模型与参数 -->
+      <section class="card">
+        <div class="card-head">
+          <div class="card-title">
+            ③ MiniMax H3 Image 的模型与参数
+            <span class="tag" :class="form.engine.scheme === 'sd15' ? '' : 'accent'">
+              {{ form.engine.scheme === 'sd15' ? '当前未启用' : '当前启用中' }}
+            </span>
+          </div>
+          <div class="card-sub">
             服务器上的新一代图像模型：人物更自然、对提示词理解更好，只要 6 步就能出图。它不使用 ControlNet，所以「动作」参考图在 H3 下只会当文字描述用，不做骨架控制。
-            <b>下面 3 个模型通常不用改</b>：默认填的就是推荐文件，改之前请先点上面的「测试连接并读取模型列表」，从下拉框里选服务器上真实存在的文件名。
-          </div>
-          <div class="grid3">
-            <div class="field">
-              <label>画图主模型（UNet）</label>
-              <select class="input" v-model="form.engine.h3.unet">
-                <option v-for="o in checklist(models.unets, form.engine.h3.unet)" :key="o" :value="o">{{ o }}</option>
-              </select>
-            </div>
-            <div class="field">
-              <label>文本编码器（CLIP，读懂提示词）</label>
-              <select class="input" v-model="form.engine.h3.clip">
-                <option v-for="o in checklist(models.clips, form.engine.h3.clip)" :key="o" :value="o">{{ o }}</option>
-              </select>
-            </div>
-            <div class="field">
-              <label>图像解码器（VAE）</label>
-              <select class="input" v-model="form.engine.h3.vae">
-                <option v-for="o in checklist(models.vaes, form.engine.h3.vae)" :key="o" :value="o">{{ o }}</option>
-              </select>
-            </div>
-          </div>
-          <div class="grid3">
-            <div class="field">
-              <label>画幅比例</label>
-              <select class="input" v-model="form.engine.h3.aspectRatio">
-                <option v-for="o in ASPECTS" :key="o" :value="o">{{ o }}</option>
-              </select>
-              <div class="hint">角色参考图建议用竖版 3:4（默认），做海报/横版素材再换其他比例。</div>
-            </div>
-            <div class="field">
-              <label>清晰度（百万像素）</label>
-              <input class="input" type="number" v-model.number="form.engine.h3.megapixels" min="0.5" max="16" step="0.5" />
-              <div class="hint">2 ≈ 1248×1664；4 ≈ 1760×2352（模型原生清晰度）。越大越清晰，也越吃显存；12GB 显存建议 2~4。</div>
-            </div>
-            <div class="field">
-              <label>采样步数</label>
-              <input class="input" type="number" v-model.number="form.engine.h3.steps" min="1" max="50" />
-              <div class="hint">官方推荐 6 步。调大提升很小、耗时成倍增加，保持 6 即可。</div>
-            </div>
-            <div class="field">
-              <label>采样器</label>
-              <select class="input" v-model="form.engine.h3.samplerName">
-                <option v-for="o in checklist(models.samplers, form.engine.h3.samplerName)" :key="o" :value="o">{{ o }}</option>
-              </select>
-            </div>
-            <div class="field">
-              <label>调度器</label>
-              <select class="input" v-model="form.engine.h3.scheduler">
-                <option v-for="o in checklist(models.schedulers, form.engine.h3.scheduler)" :key="o" :value="o">{{ o }}</option>
-              </select>
-              <div class="hint">官方组合是 euler + simple，不建议改动。</div>
-            </div>
-            <div class="field">
-              <label>负面提示词</label>
-              <div class="readonly-box">H3 固定 CFG=1，不需要负面提示词</div>
-              <div class="hint">要避免的内容（如文字、水印）已经写在正向提示词里，不用在这里设置。</div>
-            </div>
+            <b>下面 3 个模型通常不用改</b>：默认填的就是推荐文件，改之前请先点「新手设置」里的「测试连接并读取模型列表」，从下拉框里选服务器上真实存在的文件名。
           </div>
         </div>
+<!-- MiniMax H3 Image -->
+<div class="sub-block plain">
+  <div class="grid3">
+    <div class="field">
+      <label>画图主模型（UNet）</label>
+      <select class="input" v-model="form.engine.h3.unet">
+        <option v-for="o in checklist(models.unets, form.engine.h3.unet)" :key="o" :value="o">{{ o }}</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>文本编码器（CLIP，读懂提示词）</label>
+      <select class="input" v-model="form.engine.h3.clip">
+        <option v-for="o in checklist(models.clips, form.engine.h3.clip)" :key="o" :value="o">{{ o }}</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>图像解码器（VAE）</label>
+      <select class="input" v-model="form.engine.h3.vae">
+        <option v-for="o in checklist(models.vaes, form.engine.h3.vae)" :key="o" :value="o">{{ o }}</option>
+      </select>
+    </div>
+  </div>
+  <div class="grid3">
+    <div class="field">
+      <label>画幅比例</label>
+      <select class="input" v-model="form.engine.h3.aspectRatio">
+        <option v-for="o in ASPECTS" :key="o" :value="o">{{ o }}</option>
+      </select>
+      <div class="hint">角色参考图建议用竖版 3:4（默认），做海报/横版素材再换其他比例。</div>
+    </div>
+    <div class="field">
+      <label>清晰度（百万像素）</label>
+      <input class="input" type="number" v-model.number="form.engine.h3.megapixels" min="0.5" max="16" step="0.5" />
+      <div class="hint">2 ≈ 1248×1664；4 ≈ 1760×2352（模型原生清晰度）。越大越清晰，也越吃显存；12GB 显存建议 2~4。</div>
+    </div>
+    <div class="field">
+      <label>采样步数</label>
+      <input class="input" type="number" v-model.number="form.engine.h3.steps" min="1" max="50" />
+      <div class="hint">官方推荐 6 步。调大提升很小、耗时成倍增加，保持 6 即可。</div>
+    </div>
+    <div class="field">
+      <label>采样器</label>
+      <select class="input" v-model="form.engine.h3.samplerName">
+        <option v-for="o in checklist(models.samplers, form.engine.h3.samplerName)" :key="o" :value="o">{{ o }}</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>调度器</label>
+      <select class="input" v-model="form.engine.h3.scheduler">
+        <option v-for="o in checklist(models.schedulers, form.engine.h3.scheduler)" :key="o" :value="o">{{ o }}</option>
+      </select>
+      <div class="hint">官方组合是 euler + simple，不建议改动。</div>
+    </div>
+    <div class="field">
+      <label>负面提示词</label>
+      <div class="readonly-box">H3 固定 CFG=1，不需要负面提示词</div>
+      <div class="hint">要避免的内容（如文字、水印）已经写在正向提示词里，不用在这里设置。</div>
+    </div>
+  </div>
+</div>
 
-        <!-- SD1.5 -->
-        <div class="sub-block" :class="{ disabled: form.engine.scheme === 'h3' }">
-          <div class="sb-title">方案二 · SD1.5 + ControlNet（备选）</div>
-          <div class="hint sb-desc">
+      </section>
+
+      <!-- SD1.5 方案 -->
+      <section class="card">
+        <div class="card-head">
+          <div class="card-title">
+            ④ SD1.5 + ControlNet（备选方案）
+            <span class="tag" :class="form.engine.scheme === 'h3' ? '' : 'accent'">
+              {{ form.engine.scheme === 'h3' ? '当前未启用' : form.engine.scheme === 'sd15' ? '当前启用中' : '仅在自动回退时使用' }}
+            </span>
+          </div>
+          <div class="card-sub">
             只有把生成方案选成「SD1.5 + ControlNet」，或者「自动」时服务器没有 H3 模型，才会用到这里的设置。
             它的长处是可以用「动作」骨架和外观轮廓做控制，但画质和速度都不如 H3；新手不需要改这里。
           </div>
-
-          <div class="field">
-            <label>检查点模型（Checkpoint，SD1.5 的主模型）</label>
-            <select class="input" v-model="form.model.checkpoint">
-              <option v-for="o in checklist(models.checkpoints, form.model.checkpoint)" :key="o" :value="o">{{ o }}</option>
-            </select>
-            <div class="hint">真人角色推荐写实类 SD1.5 检查点（如 majicmixRealistic_v7）；CG 角色可换用二次元风格检查点。必须是 SD1.5 系模型，SDXL 模型不兼容这里的控制流程。</div>
-          </div>
-
-          <div class="sub-block inner">
-            <div class="sb-head">
-              <label class="switch"><input type="checkbox" v-model="form.model.poseControl" /><i></i></label>
-              <div>
-                <div class="sb-title">姿势控制（OpenPose ControlNet）</div>
-                <div class="hint">打开后，软件会把「动作」参考图里的人体骨架提取出来，让生成的人物照着这个姿势站。关掉后「动作」只当文字描述用。</div>
-              </div>
-            </div>
-            <div class="grid2 indent" :class="{ disabled: !form.model.poseControl }">
-              <div class="field">
-                <label>ControlNet 模型</label>
-                <select class="input" v-model="form.model.poseControlNet">
-                  <option v-for="o in checklist(models.controlNets, form.model.poseControlNet)" :key="o" :value="o">{{ o }}</option>
-                </select>
-              </div>
-              <div class="field">
-                <label>控制强度 <span class="val mono">{{ Number(form.model.poseStrength).toFixed(2) }}</span></label>
-                <input type="range" min="0" max="1.5" step="0.05" v-model.number="form.model.poseStrength" />
-                <div class="hint">越大越严格照骨架摆姿势；0.7~0.9 比较自然，1.0 以上容易僵硬。</div>
-              </div>
-            </div>
-            <div class="inline-check indent" :class="{ disabled: !form.model.poseControl }">
-              <label class="switch sm"><input type="checkbox" v-model="form.model.posePreprocess" /><i></i></label>
-              <span>自动从参考图提取骨架（推荐打开；关掉则参考图必须本身就是骨架图）</span>
-            </div>
-            <div class="hint indent-note">此功能需要服务器装有 comfyui_controlnet_aux 插件与对应的 OpenPose 模型，缺少时会报错。若服务器不支持，建议直接用 MiniMax H3 Image 方案。</div>
-          </div>
-
-          <div class="sub-block inner">
-            <div class="sb-head">
-              <label class="switch"><input type="checkbox" v-model="form.model.refControl" /><i></i></label>
-              <div>
-                <div class="sb-title">外观参考控制（Canny ControlNet）</div>
-                <div class="hint">打开后，软件会把一张外观参考图（按 裙子→上身→下身→发型→头饰→脸→腿部→鞋子 的优先顺序挑一张）的边缘轮廓作为弱提示，帮人物外形更贴参考图。默认关闭；开启后强度建议不超过 0.5，太大会把画面轮廓带歪。</div>
-              </div>
-            </div>
-            <div class="grid2 indent" :class="{ disabled: !form.model.refControl }">
-              <div class="field">
-                <label>ControlNet 模型</label>
-                <select class="input" v-model="form.model.refControlNet">
-                  <option v-for="o in checklist(models.controlNets, form.model.refControlNet)" :key="o" :value="o">{{ o }}</option>
-                </select>
-              </div>
-              <div class="field">
-                <label>控制强度 <span class="val mono">{{ Number(form.model.refStrength).toFixed(2) }}</span></label>
-                <input type="range" min="0" max="1" step="0.05" v-model.number="form.model.refStrength" />
-              </div>
-            </div>
-          </div>
         </div>
+<!-- SD1.5 -->
+<div class="sub-block plain">
+
+  <div class="field">
+    <label>检查点模型（Checkpoint，SD1.5 的主模型）</label>
+    <select class="input" v-model="form.model.checkpoint">
+      <option v-for="o in checklist(models.checkpoints, form.model.checkpoint)" :key="o" :value="o">{{ o }}</option>
+    </select>
+    <div class="hint">真人角色推荐写实类 SD1.5 检查点（如 majicmixRealistic_v7）；CG 角色可换用二次元风格检查点。必须是 SD1.5 系模型，SDXL 模型不兼容这里的控制流程。</div>
+  </div>
+
+  <div class="sub-block inner">
+    <div class="sb-head">
+      <label class="switch"><input type="checkbox" v-model="form.model.poseControl" /><i></i></label>
+      <div>
+        <div class="sb-title">姿势控制（OpenPose ControlNet）</div>
+        <div class="hint">打开后，软件会把「动作」参考图里的人体骨架提取出来，让生成的人物照着这个姿势站。关掉后「动作」只当文字描述用。</div>
+      </div>
+    </div>
+    <div class="grid2 indent" :class="{ disabled: !form.model.poseControl }">
+      <div class="field">
+        <label>ControlNet 模型</label>
+        <select class="input" v-model="form.model.poseControlNet">
+          <option v-for="o in checklist(models.controlNets, form.model.poseControlNet)" :key="o" :value="o">{{ o }}</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>控制强度 <span class="val mono">{{ Number(form.model.poseStrength).toFixed(2) }}</span></label>
+        <input type="range" min="0" max="1.5" step="0.05" v-model.number="form.model.poseStrength" />
+        <div class="hint">越大越严格照骨架摆姿势；0.7~0.9 比较自然，1.0 以上容易僵硬。</div>
+      </div>
+    </div>
+    <div class="inline-check indent" :class="{ disabled: !form.model.poseControl }">
+      <label class="switch sm"><input type="checkbox" v-model="form.model.posePreprocess" /><i></i></label>
+      <span>自动从参考图提取骨架（推荐打开；关掉则参考图必须本身就是骨架图）</span>
+    </div>
+    <div class="hint indent-note">此功能需要服务器装有 comfyui_controlnet_aux 插件与对应的 OpenPose 模型，缺少时会报错。若服务器不支持，建议直接用 MiniMax H3 Image 方案。</div>
+  </div>
+
+  <div class="sub-block inner">
+    <div class="sb-head">
+      <label class="switch"><input type="checkbox" v-model="form.model.refControl" /><i></i></label>
+      <div>
+        <div class="sb-title">外观参考控制（Canny ControlNet）</div>
+        <div class="hint">打开后，软件会把一张外观参考图（按 裙子→上身→下身→发型→头饰→脸→腿部→鞋子 的优先顺序挑一张）的边缘轮廓作为弱提示，帮人物外形更贴参考图。默认关闭；开启后强度建议不超过 0.5，太大会把画面轮廓带歪。</div>
+      </div>
+    </div>
+    <div class="grid2 indent" :class="{ disabled: !form.model.refControl }">
+      <div class="field">
+        <label>ControlNet 模型</label>
+        <select class="input" v-model="form.model.refControlNet">
+          <option v-for="o in checklist(models.controlNets, form.model.refControlNet)" :key="o" :value="o">{{ o }}</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>控制强度 <span class="val mono">{{ Number(form.model.refStrength).toFixed(2) }}</span></label>
+        <input type="range" min="0" max="1" step="0.05" v-model.number="form.model.refStrength" />
+      </div>
+    </div>
+  </div>
+</div>
       </section>
 
       <!-- SD1.5 生成参数 -->
       <section class="card" :class="{ dim: form.engine.scheme === 'h3' }">
         <div class="card-head">
-          <div class="card-title">③ SD1.5 生成参数（仅 SD1.5 方案使用）</div>
-          <div class="card-sub">这些参数只在用 SD1.5 方案出图时生效；MiniMax H3 Image 的尺寸与步数在上一块「方案一」里设置。不确定就不用改。</div>
+          <div class="card-title">⑤ SD1.5 生成参数（仅 SD1.5 方案使用）</div>
+          <div class="card-sub">这些参数只在用 SD1.5 方案出图时生效；MiniMax H3 Image 的尺寸与步数在上面「③ MiniMax H3 Image 的模型与参数」里设置。不确定就不用改。</div>
         </div>
         <div class="grid3">
           <div class="field">
@@ -291,7 +349,7 @@
       <!-- 提示词 -->
       <section class="card">
         <div class="card-head">
-          <div class="card-title">④ 附加提示词（可留空）</div>
+          <div class="card-title">⑥ 附加提示词（可留空）</div>
           <div class="card-sub">软件会根据你在工程里选的预设，自动拼好一段画角色的提示词。这里的内容会追加在后面，用来统一加画质词、画风词或禁忌内容，不懂英文提示词可以先留空。</div>
         </div>
         <div class="field">
@@ -305,6 +363,8 @@
           <div class="hint">用于 SD1.5：写出你不想在画面里出现的东西。MiniMax H3 Image 没有负面提示词，这里的内容会被忽略；要避免的内容请写进正向提示词。</div>
         </div>
       </section>
+
+      </template>
 
       <div class="s-foot">
         <div class="muted">
@@ -327,6 +387,7 @@ const cc = window.cc;
 const form = ref(null);
 const testing = ref(false);
 const testResult = ref(null);
+const tab = ref('basic');
 
 const models = reactive({
   loaded: false,
@@ -851,5 +912,95 @@ input[type='range'] {
   to {
     transform: rotate(360deg);
   }
+}
+
+.tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.tab {
+  text-align: left;
+  padding: 11px 14px 11px;
+  border: 1px solid var(--border-soft);
+  border-radius: 3px;
+  background: #252526;
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color 0.12s, background 0.12s;
+}
+.tab:hover {
+  border-color: #4a4a4a;
+  background: var(--bg-hover);
+}
+.tab.active {
+  border-color: var(--focus);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 1px var(--focus) inset;
+}
+.tab-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #e7e7e7;
+  margin-bottom: 3px;
+}
+.tab.active .tab-name {
+  color: #fff;
+}
+.tab-ico {
+  font-size: 12px;
+  color: var(--text-3);
+  width: 14px;
+  text-align: center;
+}
+.tab.active .tab-ico {
+  color: #75beff;
+}
+.tab-desc {
+  font-size: 11.5px;
+  color: var(--text-3);
+  line-height: 1.6;
+}
+.adv-note {
+  background: rgba(204, 167, 0, 0.08);
+  border: 1px solid rgba(204, 167, 0, 0.32);
+  border-left: 3px solid #cca700;
+  border-radius: 3px;
+  padding: 10px 14px;
+  font-size: 12px;
+  color: #e2c08d;
+  line-height: 1.7;
+}
+.adv-note b {
+  color: #f0d6a6;
+}
+.adv-tip {
+  border: 1px dashed var(--border-soft);
+  border-radius: 3px;
+  padding: 11px 15px;
+  background: rgba(255, 255, 255, 0.015);
+}
+.adv-tip-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-2);
+  margin-bottom: 3px;
+}
+.adv-tip-body {
+  font-size: 12px;
+  color: var(--text-3);
+  line-height: 1.7;
+}
+.sub-block.plain {
+  border-top: none;
+  padding-top: 0;
+  margin-top: 0;
+}
+.card-title .tag {
+  margin-left: 6px;
+  vertical-align: 1px;
 }
 </style>
