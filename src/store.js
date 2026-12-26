@@ -300,16 +300,6 @@ export async function setOutputPreset(field, value) {
   await saveProject(true);
 }
 
-/** 顶部栏动作选择：__none__ 或动作预设 id，写入工程的「动作」参数 */
-export async function setPoseAction(id) {
-  if (!state.project) return;
-  const cur = imageValue(state.project, 'pose');
-  const refine = cur.微调 || '';
-  if (id === '__none__') state.project.pose = { 类型: '无', 项: '', 微调: refine };
-  else state.project.pose = { 类型: '预设', 项: String(id), 微调: refine };
-  await saveProject(true);
-}
-
 /** 确认输出选择（侧边栏参数修改页） */
 export async function confirmOutput(value) {
   if (!state.project) return;

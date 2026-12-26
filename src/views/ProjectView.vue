@@ -29,11 +29,12 @@
 
         <div class="pset">
           <span class="pset-label">动作选择</span>
-          <select class="psel" :value="poseKey" @change="onPoseChange">
-            <option value="__none__">{{ poseNoneLabel }}</option>
-            <option v-for="p in posePresets" :key="p.id" :value="p.id">{{ p.name }}</option>
-            <option v-if="poseCur.类型 === '上传'" value="__upload__">已上传：{{ baseName(poseCur.项) }}</option>
-          </select>
+          <button class="pbtn" :class="{ on: state.activeParam === 'pose' }" title="点击选择动作姿势（带有姿势参考图预览）" @click="startEdit('pose')">
+            <span class="ellipsis">{{ poseText }}</span>
+            <svg width="10" height="10" viewBox="0 0 10 10">
+              <path d="M2 3.5L5 6.5L8 3.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
         </div>
 
         <div class="pset">
@@ -150,8 +151,8 @@
 
 <script setup>
 import { computed, ref, watch, onUnmounted } from 'vue';
-import { state, dirty, previewRel, generate, go, exportCurrentImage, setOutputPreset, setPoseAction, startEdit } from '../store';
-import { TYPE_TEXT, CATS, imageValue, presetList, baseName } from '../lib/params';
+import { state, dirty, previewRel, generate, go, exportCurrentImage, setOutputPreset, startEdit } from '../store';
+import { TYPE_TEXT, valueText } from '../lib/params';
 import ParamList from '../components/ParamList.vue';
 import ParamConfig from '../components/ParamConfig.vue';
 
@@ -163,21 +164,8 @@ const SIZE_OPTS = ['2K', '1K'];
 const outSize = computed(() => (state.project && state.project.输出尺寸) || '2K');
 const outType = computed(() => (state.project && state.project.输出选择) || '全身正视图');
 
-// 顶部栏动作选择：直接对应工程的「动作」参数（预设参考图）
-const poseNoneLabel = (CATS.pose && CATS.pose.noneLabel) || '不指定';
-const poseCur = computed(() => imageValue(state.project, 'pose'));
-const posePresets = computed(() => presetList(state.presets, state.project ? state.project.角色类型 : 'person', 'pose'));
-const poseKey = computed(() => {
-  const v = poseCur.value;
-  if (v.类型 === '预设') return String(v.项);
-  if (v.类型 === '上传') return '__upload__';
-  return '__none__';
-});
-function onPoseChange(e) {
-  const v = e.target.value;
-  if (v === '__upload__') return;
-  setPoseAction(v);
-}
+// 顶部栏动作选择：点击后在右侧侧边栏用参数修改页选择（带姿势参考图预览）
+const poseText = computed(() => valueText(state.project, state.presets, 'pose'));
 
 watch(previewRel, () => {
   imgBroken.value = false;
@@ -313,31 +301,6 @@ function openHistory() {
 .seg-btn.on {
   background: var(--accent-deep);
   color: #fff;
-}
-.psel {
-  height: 26px;
-  padding: 0 24px 0 9px;
-  border: 1px solid #454545;
-  border-radius: 2px;
-  background-color: #1e1e1e;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath d='M2 3.5L5 6.5L8 3.5' fill='none' stroke='%239a9a9a' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 7px center;
-  color: #cccccc;
-  font-size: 11.5px;
-  cursor: pointer;
-  appearance: none;
-  -webkit-appearance: none;
-  outline: none;
-}
-.psel:hover,
-.psel:focus {
-  border-color: var(--focus);
-  color: #fff;
-}
-.psel option {
-  background: #252526;
-  color: #cccccc;
 }
 .pbtn {
   display: inline-flex;
