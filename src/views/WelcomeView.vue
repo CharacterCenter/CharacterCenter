@@ -80,39 +80,48 @@
 
       <!-- ============ 右：欢迎 ============ -->
       <aside class="side">
-        <section class="hero">
-          <div class="eyebrow">
-            <span class="eb-mark"></span>
-            <span>AI 角色中心</span>
-            <span class="eb-sep"></span>
-            <span class="eb-en">CHARACTER CENTER</span>
-          </div>
-          <h1>欢迎使用 <span class="brand">CharacterCenter</span></h1>
-          <p class="sub">
-            通过自定义参考图或预设参考图，完成角色外观的搭配与调整，把参数与素材转成提示词与工作流，
-            交由 ComfyUI 引擎生成角色参考图，同样适合作为游戏角色图素材。
-          </p>
+        <div class="side-top">
+          <section class="hero">
+            <div class="eyebrow">
+              <span class="eb-mark"></span>
+              <span>AI 角色中心</span>
+              <span class="eb-sep"></span>
+              <span class="eb-en">CHARACTER CENTER</span>
+            </div>
+            <h1>欢迎使用 <span class="brand">CharacterCenter</span></h1>
+            <p class="sub">
+              通过自定义参考图或预设参考图，完成角色外观的搭配与调整，把参数与素材转成提示词与工作流，
+              交由 ComfyUI 引擎生成角色参考图，同样适合作为游戏角色图素材。
+            </p>
+          </section>
+
+          <section class="quick">
+            <div class="sec-label">快速开始</div>
+            <div class="hero-actions">
+              <button class="btn primary cta" @click="go('new')">
+                <svg width="15" height="15" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+                新建角色工程
+              </button>
+              <div class="actions-row">
+                <button class="btn cta-ghost" @click="importProject()">
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M1.8 4.4c0-.6.5-1.1 1.1-1.1h3l1.3 1.4h5.9c.6 0 1.1.5 1.1 1.1v5.8c0 .6-.5 1.1-1.1 1.1H2.9c-.6 0-1.1-.5-1.1-1.1V4.4z" />
+                  </svg>
+                  打开角色工程
+                </button>
+                <button class="btn cta-ghost" title="在资源管理器中打开 CharacterCenterData/projects" @click="openProjectsFolder">
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M1.8 4.4c0-.6.5-1.1 1.1-1.1h3l1.3 1.4h5.9c.6 0 1.1.5 1.1 1.1v5.8c0 .6-.5 1.1-1.1 1.1H2.9c-.6 0-1.1-.5-1.1-1.1V4.4z" />
+                    <path d="M1.8 6.6h12.4" />
+                  </svg>
+                  打开工程文件夹
+                </button>
+              </div>
+            </div>
+          </section>
+
           <div class="hero-spacer"></div>
-          <div class="hero-actions">
-            <button class="btn primary cta" @click="go('new')">
-              <svg width="15" height="15" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
-              新建角色工程
-            </button>
-            <button class="btn cta-ghost" @click="importProject()">
-              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M1.8 4.4c0-.6.5-1.1 1.1-1.1h3l1.3 1.4h5.9c.6 0 1.1.5 1.1 1.1v5.8c0 .6-.5 1.1-1.1 1.1H2.9c-.6 0-1.1-.5-1.1-1.1V4.4z" />
-              </svg>
-              打开角色工程
-            </button>
-            <button class="btn cta-ghost" title="在资源管理器中打开 CharacterCenterData/projects" @click="openProjectsFolder">
-              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M1.8 4.4c0-.6.5-1.1 1.1-1.1h3l1.3 1.4h5.9c.6 0 1.1.5 1.1 1.1v5.8c0 .6-.5 1.1-1.1 1.1H2.9c-.6 0-1.1-.5-1.1-1.1V4.4z" />
-                <path d="M1.8 6.6h12.4" />
-              </svg>
-              打开工程文件夹
-            </button>
-          </div>
-        </section>
+        </div>
 
         <section class="author">
           <div class="author-head">
@@ -205,7 +214,11 @@ async function openProjectsFolder() {
   min-width: 0;
 }
 .side {
-  width: 420px;
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+  width: 480px;
+  height: calc(100vh - var(--titlebar-h));
   flex: none;
   display: flex;
   flex-direction: column;
@@ -294,7 +307,7 @@ async function openProjectsFolder() {
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(214px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: 16px;
   padding-bottom: 8px;
 }
@@ -412,23 +425,35 @@ async function openProjectsFolder() {
 }
 
 /* ============================ 右：欢迎卡片 ============================ */
-.hero {
-  position: relative;
+.side-top {
   flex: 1 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  min-height: 0;
-  padding: 26px 26px 0;
+}
+.hero {
+  position: relative;
+  padding: 30px 30px 0;
 }
 .hero-spacer {
   flex: 1 1 auto;
-  min-height: 18px;
+  min-height: 24px;
+}
+.quick {
+  padding: 24px 30px 0;
+}
+.sec-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.3px;
+  color: #7d7d7d;
+  margin-bottom: 10px;
 }
 .eyebrow {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  margin-bottom: 12px;
+  margin-bottom: 15px;
   color: #4fc1ff;
   font-size: 11px;
   font-weight: 600;
@@ -452,9 +477,9 @@ async function openProjectsFolder() {
   font-weight: 600;
 }
 .hero h1 {
-  margin: 0 0 10px;
-  font-size: 26px;
-  line-height: 1.32;
+  margin: 0 0 13px;
+  font-size: 30px;
+  line-height: 1.28;
   font-weight: 700;
   letter-spacing: 0.2px;
   color: #ffffff;
@@ -463,21 +488,26 @@ async function openProjectsFolder() {
   color: #4fc1ff;
 }
 .sub {
-  margin: 0 0 18px;
+  margin: 0;
   color: #a8a8a8;
-  font-size: 12.5px;
-  line-height: 1.8;
+  font-size: 13px;
+  line-height: 1.9;
 }
 .hero-actions {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
+}
+.actions-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
 }
 .cta {
   width: 100%;
-  height: 38px;
+  height: 42px;
   padding: 0 14px;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 600;
   border-radius: 4px;
   display: inline-flex;
@@ -496,9 +526,9 @@ async function openProjectsFolder() {
 }
 .cta-ghost {
   width: 100%;
-  height: 38px;
-  padding: 0 14px;
-  font-size: 13px;
+  height: 40px;
+  padding: 0 10px;
+  font-size: 12.5px;
   border-radius: 4px;
   background: #2d2d30;
   border: 1px solid #454548;
@@ -517,18 +547,18 @@ async function openProjectsFolder() {
 /* ============================ 右：作者卡片 ============================ */
 .author {
   flex: none;
-  padding: 18px 26px 22px;
+  padding: 20px 30px 24px;
   border-top: 1px solid #2e2f31;
 }
 .author-head {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
+  gap: 13px;
+  margin-bottom: 13px;
 }
 .author-mark {
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   flex: none;
   display: flex;
   align-items: center;
@@ -536,7 +566,7 @@ async function openProjectsFolder() {
   border-radius: 6px;
   background: #0078d4;
   color: #fff;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
   letter-spacing: 0.5px;
 }
@@ -548,30 +578,32 @@ async function openProjectsFolder() {
   margin-bottom: 2px;
 }
 .author-title {
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 700;
   color: #ffffff;
   line-height: 1.3;
 }
 .author-desc {
-  margin: 0 0 12px;
-  padding-bottom: 12px;
+  margin: 0 0 14px;
+  padding-bottom: 14px;
   border-bottom: 1px solid #2e2f31;
-  font-size: 12px;
+  font-size: 12.5px;
   line-height: 1.6;
   color: #9a9a9a;
 }
 .author-links {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
 }
 .alink {
+  position: relative;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 10px;
   width: 100%;
-  padding: 8px 9px 8px 10px;
+  padding: 12px;
   border: 1px solid #38393c;
   border-radius: 4px;
   background: #2a2b2e;
@@ -601,11 +633,12 @@ async function openProjectsFolder() {
   background: #d95f90;
 }
 .alink-body {
-  flex: 1;
+  flex: none;
+  width: 100%;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 }
 .alink-label {
   font-size: 12.5px;
@@ -613,11 +646,13 @@ async function openProjectsFolder() {
   color: #f0f0f0;
 }
 .alink-url {
-  font-size: 11px;
+  font-size: 10.5px;
   color: #8a8a8a;
 }
 .alink-go {
-  flex: none;
+  position: absolute;
+  top: 9px;
+  right: 9px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -665,7 +700,9 @@ async function openProjectsFolder() {
     padding: 20px 32px 0;
   }
   .side {
+    position: static;
     width: auto;
+    height: auto;
     margin: 0 32px;
     border-left: none;
     border-top: 1px solid #343537;
