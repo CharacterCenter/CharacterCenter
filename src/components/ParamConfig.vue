@@ -111,7 +111,7 @@
             <div class="opt-radio"><i></i></div>
             <div class="opt-body">
               <div class="opt-name">{{ o.value }}</div>
-              <div class="opt-desc">{{ o.tags ? '提示词：' + o.tags : '仅切换对应的参数项，不直接写入提示词' }}</div>
+              <div class="opt-desc">{{ o.desc || (o.tags ? '提示词：' + o.tags : '仅切换对应的参数项，不直接写入提示词') }}</div>
             </div>
           </button>
         </div>
@@ -130,15 +130,28 @@
 
 <script setup>
 import { reactive, ref, computed, watch } from 'vue';
-import { state, cancelEdit, confirmParam, pickUpload, notify } from '../store';
+import { state, cancelEdit, confirmParam, confirmOutput, pickUpload, notify } from '../store';
 import { CATS, imageValue, modeValue, presetList } from '../lib/params';
 
 const props = defineProps({ paramKey: { type: String, required: true } });
 const cc = window.cc;
 const key = computed(() => props.paramKey);
-const c = computed(() => CATS[key.value]);
+
+// 虚拟参数：输出选择（不走 CATS，直接在工程对象上读写 输出选择 字段）
+const OUTPUT_CAT = {
+  zh: '输出选择',
+  kind: 'select',
+  hint: '选择要生成的角色图输出类型',
+  options: [
+    { value: '全身正视图', desc: '单张全身正面角色参考图', icon: 'view' },
+    { value: '三视图', desc: '同一角色的正面 / 侧面 / 背面三视图设定图', icon: 'turnaround' }
+  ]
+};
+const isOutput = computed(() => key.value === 'output');
+const c = computed(() => (isOutput.value ? OUTPUT_CAT : CATS[key.value]));
 
 const kindLabel = computed(() => {
+  if (isOutput.value) return '输出预设';
   if (c.value.kind === 'image') return '参考图';
   if (c.value.kind === 'mode') return '模式';
   return '选项';
@@ -150,6 +163,10 @@ const tab = ref('preset');
 
 function initFromProject() {
   const k = key.value;
+  if (k === 'output') {
+    pick.value = (state.project && state.project.输出选择) || '全身正视图';
+    return;
+  }
   const cat = CATS[k];
   if (cat.kind === 'image') {
     const v = imageValue(state.project, k);
@@ -188,6 +205,14 @@ async function doUpload() {
 }
 
 async function confirm() {
+  if (isOutput.value) {
+    if (!String(pick.value || '').trim()) {
+      notify('请先选择「输出选择」', 'error');
+      return;
+    }
+    await confirmOutput(pick.value);
+    return;
+  }
   if (c.value.kind === 'image') {
     if (draft.类型 === '预设' && !draft.项) {
       return;

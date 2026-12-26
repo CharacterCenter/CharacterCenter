@@ -29,24 +29,21 @@
 
         <div class="pset">
           <span class="pset-label">动作选择</span>
-          <select class="psel" :value="outAction" @change="setOutputPreset('动作选择', $event.target.value)">
-            <option v-for="v in ACTION_OPTS" :key="v" :value="v">{{ v }}</option>
+          <select class="psel" :value="poseKey" @change="onPoseChange">
+            <option value="__none__">{{ poseNoneLabel }}</option>
+            <option v-for="p in posePresets" :key="p.id" :value="p.id">{{ p.name }}</option>
+            <option v-if="poseCur.类型 === '上传'" value="__upload__">已上传：{{ baseName(poseCur.项) }}</option>
           </select>
         </div>
 
         <div class="pset">
           <span class="pset-label">输出选择</span>
-          <div class="seg">
-            <button
-              v-for="v in TYPE_OPTS"
-              :key="v"
-              class="seg-btn"
-              :class="{ on: outType === v }"
-              @click="setOutputPreset('输出选择', v)"
-            >
-              {{ v }}
-            </button>
-          </div>
+          <button class="pbtn" :class="{ on: state.activeParam === 'output' }" :title="'点击修改输出选择'" @click="startEdit('output')">
+            <span class="ellipsis">{{ outType }}</span>
+            <svg width="10" height="10" viewBox="0 0 10 10">
+              <path d="M2 3.5L5 6.5L8 3.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
         </div>
       </div>
 
@@ -153,8 +150,8 @@
 
 <script setup>
 import { computed, ref, watch, onUnmounted } from 'vue';
-import { state, dirty, previewRel, generate, go, exportCurrentImage, setOutputPreset } from '../store';
-import { TYPE_TEXT } from '../lib/params';
+import { state, dirty, previewRel, generate, go, exportCurrentImage, setOutputPreset, setPoseAction, startEdit } from '../store';
+import { TYPE_TEXT, CATS, imageValue, presetList, baseName } from '../lib/params';
 import ParamList from '../components/ParamList.vue';
 import ParamConfig from '../components/ParamConfig.vue';
 
@@ -162,12 +159,25 @@ const cc = window.cc;
 const imgBroken = ref(false);
 
 const SIZE_OPTS = ['2K', '1K'];
-const ACTION_OPTS = ['动作列表'];
-const TYPE_OPTS = ['全身正视图', '三视图'];
 
 const outSize = computed(() => (state.project && state.project.输出尺寸) || '2K');
-const outAction = computed(() => (state.project && state.project.动作选择) || '动作列表');
 const outType = computed(() => (state.project && state.project.输出选择) || '全身正视图');
+
+// 顶部栏动作选择：直接对应工程的「动作」参数（预设参考图）
+const poseNoneLabel = (CATS.pose && CATS.pose.noneLabel) || '不指定';
+const poseCur = computed(() => imageValue(state.project, 'pose'));
+const posePresets = computed(() => presetList(state.presets, state.project ? state.project.角色类型 : 'person', 'pose'));
+const poseKey = computed(() => {
+  const v = poseCur.value;
+  if (v.类型 === '预设') return String(v.项);
+  if (v.类型 === '上传') return '__upload__';
+  return '__none__';
+});
+function onPoseChange(e) {
+  const v = e.target.value;
+  if (v === '__upload__') return;
+  setPoseAction(v);
+}
 
 watch(previewRel, () => {
   imgBroken.value = false;
@@ -328,6 +338,31 @@ function openHistory() {
 .psel option {
   background: #252526;
   color: #cccccc;
+}
+.pbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  max-width: 200px;
+  padding: 0 8px 0 9px;
+  border: 1px solid #454545;
+  border-radius: 2px;
+  background: #1e1e1e;
+  color: #cccccc;
+  font-size: 11.5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.1s, color 0.1s;
+}
+.pbtn svg {
+  flex: none;
+  opacity: 0.7;
+}
+.pbtn:hover,
+.pbtn.on {
+  border-color: var(--focus);
+  color: #fff;
 }
 .frame {
   flex: 1;

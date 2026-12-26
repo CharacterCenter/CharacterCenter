@@ -45,7 +45,8 @@ const sections = computed(() => [
   {
     title: '角色参数',
     sub: '点击「修改」配置对应外观，确认后自动保存',
-    keys: keys.value.filter((k) => !ATTR_KEYS.includes(k))
+    // 动作由左侧顶部栏的「动作选择」控制，不再放在角色参数列表中
+    keys: keys.value.filter((k) => !ATTR_KEYS.includes(k) && k !== 'pose')
   }
 ]);
 
