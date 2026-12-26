@@ -74,16 +74,13 @@ export function closeModal(result) {
 
 /* =============================== 导航 =============================== */
 export function go(view) {
-  if (!MAIN_VIEWS.includes(view)) {
-    if (MAIN_VIEWS.includes(state.view)) state.prevView = state.view;
-  } else {
-    state.prevView = view;
-  }
+  if (state.view !== view) state.prevView = state.view;
   state.view = view;
 }
 
 export function back() {
-  state.view = state.prevView || 'welcome';
+  const prev = state.prevView;
+  state.view = prev && prev !== state.view ? prev : 'welcome';
 }
 
 /* =============================== 启动 =============================== */
@@ -184,14 +181,14 @@ export async function saveProject(silent = false) {
   return false;
 }
 
-export async function closeProject() {
+export async function closeProject(labels = {}) {
   if (!state.project) return true;
-  if (dirty.value) {
+  if (dirty.value && !labels.skipConfirm) {
     const r = await dialog({
       title: '未保存的修改',
-      text: '当前工程有尚未保存的修改，关闭前是否保存？',
-      okText: '保存并关闭',
-      altText: '不保存，直接关闭',
+      text: labels.text || '当前工程有尚未保存的修改，关闭前是否保存？',
+      okText: labels.okText || '保存并关闭',
+      altText: labels.altText || '不保存，直接关闭',
       cancelText: '取消'
     });
     if (r === false) return false;

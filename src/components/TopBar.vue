@@ -67,7 +67,7 @@
 
 <script setup>
 import { ref, onMounted, onBeforeUnmount } from 'vue';
-import { state, dirty, go, saveProject, closeProject, importProject, notify } from '../store';
+import { state, dirty, go, saveProject, closeProject, importProject, notify, dialog } from '../store';
 
 const win = window.cc.win;
 const openMenu = ref('');
@@ -116,6 +116,30 @@ async function doClose() {
   await closeProject();
 }
 
+async function goHome() {
+  if (state.project) {
+    const name = state.project.角色名;
+    const wasDirty = dirty.value;
+    const r = await dialog({
+      title: '回到起始页',
+      text: wasDirty
+        ? '当前工程有尚未保存的修改，回到起始页前是否保存？'
+        : '当前工程「' + name + '」的参数已自动保存。是否保存并回到起始页？',
+      okText: '保存并回到起始页',
+      altText: wasDirty ? '不保存，直接返回' : '直接返回',
+      cancelText: '取消'
+    });
+    if (r === false) return;
+    if (r === true) {
+      const ok = await saveProject(true);
+      if (!ok) return;
+    }
+    await closeProject({ skipConfirm: true });
+    return;
+  }
+  go('welcome');
+}
+
 const menus = [
   {
     name: '工程',
@@ -124,6 +148,7 @@ const menus = [
       { label: '打开角色工程', action: openExisting },
       { label: '保存', key: 'Ctrl+S', action: doSave, disabled: () => !state.project },
       { sep: true },
+      { label: '回到起始页', action: goHome, disabled: () => !state.project && state.view === 'welcome' },
       { label: '关闭角色工程', action: doClose, disabled: () => !state.project }
     ]
   },

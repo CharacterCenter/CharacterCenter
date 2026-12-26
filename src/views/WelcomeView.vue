@@ -25,6 +25,13 @@
             </svg>
             打开角色工程
           </button>
+          <button class="btn lg cta-ghost" title="在资源管理器中打开 CharacterCenterData/projects" @click="openProjectsFolder">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M1.8 4.4c0-.6.5-1.1 1.1-1.1h3l1.3 1.4h5.9c.6 0 1.1.5 1.1 1.1v5.8c0 .6-.5 1.1-1.1 1.1H2.9c-.6 0-1.1-.5-1.1-1.1V4.4z" />
+              <path d="M1.8 6.6h12.4" />
+            </svg>
+            打开工程文件夹
+          </button>
         </div>
         <div class="stats">
           <div class="stat">
@@ -152,7 +159,7 @@
 
 <script setup>
 import { reactive, computed } from 'vue';
-import { state, go, openProject, importProject } from '../store';
+import { state, go, openProject, importProject, notify } from '../store';
 import { TYPE_TEXT } from '../lib/params';
 import { LINKS } from '../lib/links';
 
@@ -161,6 +168,11 @@ const broken = reactive({});
 
 function open(url) {
   cc.app.openExternal(url);
+}
+
+async function openProjectsFolder() {
+  const err = await cc.app.openPath('projects');
+  if (err) notify('无法打开工程文件夹：' + err, 'error');
 }
 
 const totalImages = computed(() =>
