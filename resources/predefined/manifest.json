@@ -1,4 +1,190 @@
 {
   "version": 1,
-  "types": { "person": {}, "cg": {} }
+  "types": {
+    "person": {
+      "headwear": [
+        {
+          "id": "pmy4t99k5",
+          "name": "黑色贝雷帽",
+          "tags": "black beret",
+          "file": "头饰/headwear_my4t99jy.jpg"
+        }
+      ],
+      "hairstyle": [
+        {
+          "id": "pmy4t99kr",
+          "name": "黑长直（女）",
+          "tags": "long straight black hair, blunt bangs, black hair",
+          "file": "发型/hairstyle_my4t99km.jpg"
+        },
+        {
+          "id": "pmy4t99ll",
+          "name": "黑色短发（男）",
+          "tags": "short black hair, textured short hair",
+          "file": "发型/hairstyle_my4t99lg.jpg"
+        }
+      ],
+      "face": [
+        {
+          "id": "pmy4t99mi",
+          "name": "女性青年脸",
+          "tags": "young asian woman, oval face, delicate features, natural makeup",
+          "file": "脸/face_my4t99mc.jpg"
+        },
+        {
+          "id": "pmy4t99nb",
+          "name": "男性青年脸",
+          "tags": "young asian man, defined jawline, clean-shaven, handsome",
+          "file": "脸/face_my4t99n6.jpg"
+        }
+      ],
+      "top": [
+        {
+          "id": "pmy4t99o6",
+          "name": "白色短袖衬衫",
+          "tags": "white short-sleeve button-up shirt, collared shirt, chest pocket",
+          "file": "上装/top_my4t99o3.jpg"
+        }
+      ],
+      "bottom": [
+        {
+          "id": "pmy4t99p2",
+          "name": "黑色高腰直筒裤",
+          "tags": "black high-waist straight-leg trousers",
+          "file": "下装/bottom_my4t99oy.jpg"
+        }
+      ],
+      "skirt": [
+        {
+          "id": "pmy4t99py",
+          "name": "白色碎花连衣裙",
+          "tags": "white floral sundress, knee-length dress, short sleeves, floral print",
+          "file": "裙子/skirt_my4t99pu.jpg"
+        }
+      ],
+      "legsWear": [
+        {
+          "id": "pmy4t99qu",
+          "name": "黑色过膝袜",
+          "tags": "black thigh-high stockings",
+          "file": "腿部/legsWear_my4t99qq.jpg"
+        }
+      ],
+      "shoes": [
+        {
+          "id": "pmy4t99rp",
+          "name": "白色低帮运动鞋",
+          "tags": "white low-top sneakers",
+          "file": "鞋子/shoes_my4t99rl.jpg"
+        }
+      ],
+      "pose": [
+        {
+          "id": "pmy4t99si",
+          "name": "正面自然站姿",
+          "tags": "standing, front view, arms at sides, looking at viewer, full body",
+          "file": "动作/pose_my4t99se.jpg"
+        },
+        {
+          "id": "pmy4t99td",
+          "name": "单手叉腰站姿",
+          "tags": "standing, one hand on hip, three-quarter view, looking at viewer, full body",
+          "file": "动作/pose_my4t99t9.jpg"
+        }
+      ]
+    },
+    "cg": {
+      "headwear": [
+        {
+          "id": "pmy4t99u8",
+          "name": "黑色贝雷帽（CG）",
+          "tags": "black beret, anime style accessory",
+          "file": "头饰/headwear_my4t99u4.jpg"
+        }
+      ],
+      "hairstyle": [
+        {
+          "id": "pmy4t99v3",
+          "name": "黑长直（女）",
+          "tags": "long straight black hair, blunt bangs, black hair",
+          "file": "发型/hairstyle_my4t99uz.jpg"
+        },
+        {
+          "id": "pmy4t99vn",
+          "name": "黑色短发（男）",
+          "tags": "short messy black hair",
+          "file": "发型/hairstyle_my4t99vj.jpg"
+        }
+      ],
+      "face": [
+        {
+          "id": "pmy4t99wi",
+          "name": "女性青年脸",
+          "tags": "anime girl face, large detailed eyes, gentle expression",
+          "file": "脸/face_my4t99wd.jpg"
+        },
+        {
+          "id": "pmy4t99xg",
+          "name": "男性青年脸",
+          "tags": "anime boy face, sharp eyes, neutral expression",
+          "file": "脸/face_my4t99xa.jpg"
+        }
+      ],
+      "top": [
+        {
+          "id": "pmy4t99yl",
+          "name": "白色水手服衬衫",
+          "tags": "white short-sleeve sailor-collar shirt, navy stripes",
+          "file": "上装/top_my4t99yg.jpg"
+        }
+      ],
+      "bottom": [
+        {
+          "id": "pmy4t99zh",
+          "name": "黑色高腰直筒裤",
+          "tags": "black high-waist straight-leg trousers",
+          "file": "下装/bottom_my4t99zd.jpg"
+        }
+      ],
+      "skirt": [
+        {
+          "id": "pmy4t9a0f",
+          "name": "白色碎花连衣裙",
+          "tags": "white floral sundress, knee-length dress, short sleeves, floral print",
+          "file": "裙子/skirt_my4t9a09.jpg"
+        }
+      ],
+      "legsWear": [
+        {
+          "id": "pmy4t9a19",
+          "name": "黑色过膝袜",
+          "tags": "black thigh-high stockings",
+          "file": "腿部/legsWear_my4t9a14.jpg"
+        }
+      ],
+      "shoes": [
+        {
+          "id": "pmy4t9a1s",
+          "name": "白色低帮运动鞋",
+          "tags": "white low-top sneakers",
+          "file": "鞋子/shoes_my4t9a1o.jpg"
+        }
+      ],
+      "pose": [
+        {
+          "id": "pmy4t9a2h",
+          "name": "正面自然站姿",
+          "tags": "standing, front view, arms at sides, looking at viewer, full body",
+          "file": "动作/pose_my4t9a2e.jpg"
+        },
+        {
+          "id": "pmy4t9a3e",
+          "name": "单手叉腰站姿",
+          "tags": "standing, one hand on hip, three-quarter view, looking at viewer, full body",
+          "file": "动作/pose_my4t9a3a.jpg"
+        }
+      ]
+    }
+  },
+  "revision": "2026.12.27"
 }

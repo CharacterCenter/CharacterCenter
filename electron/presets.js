@@ -31,13 +31,15 @@ function ensureTypeStructure(type) {
   }
 }
 
-function copyMissingDir(src, dst) {
+function copyMissingDir(src, dst, skip, rel) {
   if (!fs.existsSync(src)) return;
   fs.mkdirSync(dst, { recursive: true });
   for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+    const relPath = rel ? `${rel}/${entry.name}` : entry.name;
+    if (skip && skip.has(relPath)) continue; // 用户已删除的默认预设不再补回
     const s = path.join(src, entry.name);
     const d = path.join(dst, entry.name);
-    if (entry.isDirectory()) copyMissingDir(s, d);
+    if (entry.isDirectory()) copyMissingDir(s, d, skip, relPath);
     else if (!fs.existsSync(d)) fs.copyFileSync(s, d);
   }
 }
@@ -71,15 +73,61 @@ function loadManifest() {
   return m;
 }
 
+/**
+ * 首次运行或内置预设更新时，把内置 manifest 中尚未登记的条目合并进用户数据目录的 manifest。
+ * 用 bundledRevision 标记已合并的版本：用户在预设管理里删除过的默认项不会在下次启动时被重新加回。
+ */
+function mergeBundledManifest() {
+  if (!ctx.bundledDir) return;
+  const bundledFile = path.join(ctx.bundledDir, 'manifest.json');
+  if (!fs.existsSync(bundledFile)) return;
+  let bm;
+  try {
+    bm = JSON.parse(fs.readFileSync(bundledFile, 'utf8'));
+  } catch (e) {
+    return;
+  }
+  const rev = String(bm.revision || '');
+  const m = loadManifest();
+  if (!rev || m.bundledRevision === rev) return;
+  const removed = new Set(m.removed || []);
+  for (const t of ['person', 'cg']) {
+    const srcTypes = (bm.types && bm.types[t]) || {};
+    for (const key of Object.keys(srcTypes)) {
+      const entries = Array.isArray(srcTypes[key]) ? srcTypes[key] : [];
+      if (!entries.length) continue;
+      if (!Array.isArray(m.types[t][key])) m.types[t][key] = [];
+      const existing = m.types[t][key];
+      for (const e of entries) {
+        if (!e || !e.file) continue;
+        if (removed.has(`${t}/${e.file}`)) continue;
+        if (existing.some((x) => x && (String(x.id) === String(e.id) || x.file === e.file))) continue;
+        if (!fs.existsSync(path.join(typeDir(t), e.file))) continue;
+        existing.push({
+          id: String(e.id || e.file),
+          name: e.name || path.basename(e.file, path.extname(e.file)),
+          tags: e.tags || '',
+          file: e.file
+        });
+      }
+    }
+  }
+  m.bundledRevision = rev;
+  writeManifest(m);
+}
+
 function init(context) {
   ctx = context;
-  if (ctx.bundledDir && fs.existsSync(ctx.bundledDir)) {
-    // 首次运行或新增资源时补齐内置预设（不覆盖已存在的文件）
-    copyMissingDir(ctx.bundledDir, predefinedDir());
-  }
+  fs.mkdirSync(predefinedDir(), { recursive: true });
   if (!fs.existsSync(manifestPath())) writeManifest(emptyManifest());
+  const m = loadManifest();
+  if (ctx.bundledDir && fs.existsSync(ctx.bundledDir)) {
+    // 首次运行或新增资源时补齐内置预设（不覆盖已存在的文件，也不补回用户删除过的默认预设）
+    copyMissingDir(ctx.bundledDir, predefinedDir(), new Set(m.removed || []), '');
+  }
   ensureTypeStructure('person');
   ensureTypeStructure('cg');
+  mergeBundledManifest();
   loadManifest();
 }
 
@@ -206,6 +254,12 @@ function removePreset({ type, categoryKey, id }) {
   const abs = path.resolve(typeDir(t), file);
   const root = path.resolve(predefinedDir());
   if (abs.startsWith(root) && fs.existsSync(abs)) fs.unlinkSync(abs);
+  // 若删除的是内置默认预设，记录墓碑，避免下次启动时被内置资源重新补回
+  const relKey = `${t}/${String(file).replace(/\\/g, '/')}`;
+  if (ctx.bundledDir && fs.existsSync(path.join(ctx.bundledDir, relKey))) {
+    if (!Array.isArray(m.removed)) m.removed = [];
+    if (!m.removed.includes(relKey)) m.removed.push(relKey);
+  }
   writeManifest(m);
   return true;
 }

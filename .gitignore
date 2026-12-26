@@ -5,3 +5,4 @@ CharacterCenterData/
 *.log
 .DS_Store
 Thumbs.db
+.workbuddy/

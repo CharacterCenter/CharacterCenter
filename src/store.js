@@ -171,7 +171,9 @@ export async function importProject() {
 
 export async function saveProject(silent = false) {
   if (!state.project) return false;
-  const r = await cc.projects.save(state.project);
+  // IPC 结构化克隆不支持 Vue 响应式代理，先还原为普通对象再传给主进程
+  const plain = JSON.parse(JSON.stringify(state.project));
+  const r = await cc.projects.save(plain);
   if (r.ok) {
     state.project = r.project;
     state.snapshot = JSON.stringify(r.project);
@@ -333,7 +335,8 @@ export async function exportCurrentImage() {
 /* =============================== 设置 =============================== */
 export async function saveSettings(patch) {
   try {
-    state.settings = await cc.settings.save(patch);
+    // IPC 结构化克隆不支持 Vue 响应式代理，先还原为普通对象
+    state.settings = await cc.settings.save(JSON.parse(JSON.stringify(patch)));
     notify('设置已保存', 'success');
     return true;
   } catch (e) {
