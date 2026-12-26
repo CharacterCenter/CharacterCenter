@@ -224,12 +224,14 @@ async function openProjectsFolder() {
   top: 0;
   align-self: flex-start;
   width: 480px;
-  height: calc(100vh - var(--titlebar-h));
+  height: calc(100vh - var(--titlebar-h) - 20px);
   flex: none;
   display: flex;
   flex-direction: column;
   background: #232426;
   border-left: 1px solid #343537;
+  border-bottom: 1px solid #343537;
+  border-radius: 0 0 0 6px;
 }
 
 /* ============================ 左：工程列表 ============================ */
