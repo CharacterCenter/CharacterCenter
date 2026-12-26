@@ -1,30 +1,27 @@
 <template>
   <div class="param-list">
-    <div class="pl-head">
-      <div class="pl-title">角色参数</div>
-      <div class="pl-sub muted">点击「修改」配置对应外观，确认后自动保存</div>
-    </div>
+    <template v-for="sec in sections" :key="sec.title">
+      <div class="pl-head">
+        <div class="pl-title">{{ sec.title }}</div>
+        <div class="pl-sub muted">{{ sec.sub }}</div>
+      </div>
 
-    <button
-      v-for="key in keys"
-      :key="key"
-      class="p-row"
-      @click="startEdit(key)"
-    >
-      <div class="p-thumb" :class="{ empty: !thumbOf(key) }">
-        <img v-if="thumbOf(key) && !broken[thumbKey(key)]" :src="thumbOf(key)" :alt="key" @error="onErr(thumbKey(key))" />
-        <span v-else class="glyph">{{ glyph(key) }}</span>
-      </div>
-      <div class="p-info">
-        <div class="p-title">
-          <span>{{ CATS[key].zh }}</span>
-          <span v-if="hasRefine(key)" class="tag mini">微调</span>
-          <span v-if="isMissing(state.project, key)" class="tag mini warn-tag">必选</span>
+      <button v-for="key in sec.keys" :key="key" class="p-row" @click="startEdit(key)">
+        <div class="p-thumb" :class="{ empty: !thumbOf(key) }">
+          <img v-if="thumbOf(key) && !broken[thumbKey(key)]" :src="thumbOf(key)" :alt="key" @error="onErr(thumbKey(key))" />
+          <span v-else class="glyph">{{ glyph(key) }}</span>
         </div>
-        <div class="p-value ellipsis" :class="{ missing: isMissing(state.project, key) }">{{ valueText(state.project, state.presets, key) }}</div>
-      </div>
-      <span class="modify">修改</span>
-    </button>
+        <div class="p-info">
+          <div class="p-title">
+            <span>{{ CATS[key].zh }}</span>
+            <span v-if="hasRefine(key)" class="tag mini">微调</span>
+            <span v-if="isMissing(state.project, key)" class="tag mini warn-tag">必选</span>
+          </div>
+          <div class="p-value ellipsis" :class="{ missing: isMissing(state.project, key) }">{{ valueText(state.project, state.presets, key) }}</div>
+        </div>
+        <span class="modify">修改</span>
+      </button>
+    </template>
   </div>
 </template>
 
@@ -36,7 +33,21 @@ import { CATS, visibleKeys, valueText, imageValue, findPreset, isMissing } from 
 const cc = window.cc;
 const broken = reactive({});
 
+const ATTR_KEYS = ['age', 'gender'];
+
 const keys = computed(() => (state.project ? visibleKeys(state.project) : []));
+const sections = computed(() => [
+  {
+    title: '角色属性',
+    sub: '角色的基础设定：年龄与性别',
+    keys: keys.value.filter((k) => ATTR_KEYS.includes(k))
+  },
+  {
+    title: '角色参数',
+    sub: '点击「修改」配置对应外观，确认后自动保存',
+    keys: keys.value.filter((k) => !ATTR_KEYS.includes(k))
+  }
+]);
 
 function thumbKey(key) {
   const v = imageValue(state.project, key);
@@ -87,6 +98,11 @@ function hasRefine(key) {
 }
 .pl-head {
   padding: 2px 2px 8px;
+}
+.pl-head:not(:first-child) {
+  margin-top: 10px;
+  padding-top: 14px;
+  border-top: 1px solid #2b2b2b;
 }
 .pl-title {
   font-size: 11.5px;
