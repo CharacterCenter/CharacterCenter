@@ -79,6 +79,7 @@
             通过自定义参考图或预设参考图，完成角色外观的搭配与调整，把参数与素材转成提示词与工作流，
             交由 ComfyUI 引擎生成角色参考图，同样适合作为游戏角色图素材。
           </p>
+          <div class="hero-spacer"></div>
           <div class="hero-actions">
             <button class="btn primary cta" @click="go('new')">
               <svg width="15" height="15" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
@@ -100,7 +101,7 @@
           </div>
         </section>
 
-        <aside class="author">
+        <section class="author">
           <div class="author-head">
             <div class="author-mark">CC</div>
             <div class="author-titles">
@@ -135,7 +136,7 @@
               </span>
             </button>
           </div>
-        </aside>
+        </section>
       </aside>
     </div>
 
@@ -187,7 +188,7 @@ async function openProjectsFolder() {
   max-width: 1420px;
   margin: 0 auto;
   display: flex;
-  align-items: flex-start;
+  align-items: stretch;
   gap: 20px;
   flex: 1 0 auto;
 }
@@ -200,7 +201,11 @@ async function openProjectsFolder() {
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  border: 1px solid #343537;
+  border-top: 3px solid #0078d4;
+  border-radius: 6px;
+  background: #252526;
+  overflow: hidden;
 }
 
 /* ============================ 左：工程列表 ============================ */
@@ -404,11 +409,15 @@ async function openProjectsFolder() {
 /* ============================ 右：欢迎卡片 ============================ */
 .hero {
   position: relative;
-  padding: 22px;
-  border: 1px solid #343537;
-  border-top: 3px solid #0078d4;
-  border-radius: 6px;
-  background: #252526;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 22px 22px 20px;
+}
+.hero-spacer {
+  flex: 1 1 auto;
+  min-height: 18px;
 }
 .eyebrow {
   display: inline-flex;
@@ -502,10 +511,9 @@ async function openProjectsFolder() {
 
 /* ============================ 右：作者卡片 ============================ */
 .author {
-  width: 100%;
-  padding: 16px;
-  border-radius: 6px;
-  border: 1px solid #343537;
+  flex: none;
+  padding: 16px 22px 20px;
+  border-top: 1px solid #2e2f31;
   background: #1f2022;
 }
 .author-head {
@@ -652,6 +660,10 @@ async function openProjectsFolder() {
   }
   .side {
     width: 100%;
+  }
+  .hero-spacer {
+    min-height: 0;
+    flex: none;
   }
 }
 </style>
