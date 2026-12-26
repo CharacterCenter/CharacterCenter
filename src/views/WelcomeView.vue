@@ -133,6 +133,16 @@
           </div>
           <p class="author-desc">关注作者，获取软件更新与使用教程。</p>
           <div class="author-links">
+            <button class="alink" :title="LINKS.project" @click="open(LINKS.project)">
+              <span class="alink-ico repo">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 7.5L4 12l4.5 4.5" /><path d="M15.5 7.5L20 12l-4.5 4.5" /><path d="M13.2 5L10.8 19" /></svg>
+              </span>
+              <span class="alink-body">
+                <span class="alink-label">项目地址</span>
+                <span class="alink-url ellipsis">{{ LINKS.project }}</span>
+              </span>
+              <span class="alink-go"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5" /></svg></span>
+            </button>
             <button class="alink" :title="LINKS.git" @click="open(LINKS.git)">
               <span class="alink-ico git">
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.93-.89-1.18-.89-1.18-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.23 1.88.87 2.34.67.07-.52.28-.87.5-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.7 7.7 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8z" /></svg>
@@ -141,9 +151,7 @@
                 <span class="alink-label">作者 Git 仓库</span>
                 <span class="alink-url ellipsis">{{ LINKS.git }}</span>
               </span>
-              <span class="alink-go">
-                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5" /></svg>
-              </span>
+              <span class="alink-go"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5" /></svg></span>
             </button>
             <button class="alink" :title="LINKS.bilibili" @click="open(LINKS.bilibili)">
               <span class="alink-ico bili">
@@ -153,9 +161,7 @@
                 <span class="alink-label">作者 Bilibili</span>
                 <span class="alink-url ellipsis">{{ LINKS.bilibili }}</span>
               </span>
-              <span class="alink-go">
-                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5" /></svg>
-              </span>
+              <span class="alink-go"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5" /></svg></span>
             </button>
           </div>
         </section>
@@ -592,18 +598,16 @@ async function openProjectsFolder() {
   color: #9a9a9a;
 }
 .author-links {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-.alink {
-  position: relative;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  gap: 8px;
+}
+.alink {
+  display: flex;
+  align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 12px;
+  padding: 8px 10px;
   border: 1px solid #38393c;
   border-radius: 4px;
   background: #2a2b2e;
@@ -632,9 +636,11 @@ async function openProjectsFolder() {
 .alink-ico.bili {
   background: #d95f90;
 }
+.alink-ico.repo {
+  background: #2f6f5a;
+}
 .alink-body {
-  flex: none;
-  width: 100%;
+  flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -646,13 +652,11 @@ async function openProjectsFolder() {
   color: #f0f0f0;
 }
 .alink-url {
-  font-size: 10.5px;
+  font-size: 11px;
   color: #8a8a8a;
 }
 .alink-go {
-  position: absolute;
-  top: 9px;
-  right: 9px;
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: center;
