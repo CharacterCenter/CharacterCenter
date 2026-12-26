@@ -2,6 +2,7 @@
   <div class="welcome scroll">
     <div class="layout">
       <!-- ============ 左：工程列表 ============ -->
+      <div class="left">
       <section class="projects">
         <div class="sec-head">
           <span class="sec-bar"></span>
@@ -64,6 +65,18 @@
           </button>
         </div>
       </section>
+
+      <footer class="foot">
+        <div class="foot-left">
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M1.8 4.4c0-.6.5-1.1 1.1-1.1h3l1.3 1.4h5.9c.6 0 1.1.5 1.1 1.1v5.8c0 .6-.5 1.1-1.1 1.1H2.9c-.6 0-1.1-.5-1.1-1.1V4.4z" /></svg>
+          <span class="muted">数据目录</span>
+          <span class="mono ellipsis">{{ state.info.dataRoot }}</span>
+        </div>
+        <div class="foot-right">
+          <span class="mono">v{{ state.info.version }}</span>
+        </div>
+      </footer>
+      </div>
 
       <!-- ============ 右：欢迎 ============ -->
       <aside class="side">
@@ -140,16 +153,6 @@
       </aside>
     </div>
 
-    <footer class="foot">
-      <div class="foot-left">
-        <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M1.8 4.4c0-.6.5-1.1 1.1-1.1h3l1.3 1.4h5.9c.6 0 1.1.5 1.1 1.1v5.8c0 .6-.5 1.1-1.1 1.1H2.9c-.6 0-1.1-.5-1.1-1.1V4.4z" /></svg>
-        <span class="muted">数据目录</span>
-        <span class="mono ellipsis">{{ state.info.dataRoot }}</span>
-      </div>
-      <div class="foot-right">
-        <span class="mono">v{{ state.info.version }}</span>
-      </div>
-    </footer>
   </div>
 </template>
 
@@ -176,7 +179,7 @@ async function openProjectsFolder() {
 .welcome {
   height: 100%;
   overflow-y: auto;
-  padding: 24px 32px 0;
+  padding: 20px 32px 0;
   background: var(--bg);
   display: flex;
   flex-direction: column;
@@ -192,8 +195,14 @@ async function openProjectsFolder() {
   gap: 20px;
   flex: 1 0 auto;
 }
-.projects {
+.left {
   flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.projects {
+  flex: 1 1 auto;
   min-width: 0;
 }
 .side {
@@ -203,7 +212,8 @@ async function openProjectsFolder() {
   flex-direction: column;
   border: 1px solid #343537;
   border-top: 3px solid #0078d4;
-  border-radius: 6px;
+  border-radius: 6px 6px 0 0;
+  border-bottom: none;
   background: #252526;
   overflow: hidden;
 }
@@ -627,8 +637,7 @@ async function openProjectsFolder() {
 /* ============================ 页脚 ============================ */
 .foot {
   width: 100%;
-  max-width: 1420px;
-  margin: 20px auto 0;
+  margin: 20px 0 0;
   padding: 13px 2px 12px;
   display: flex;
   align-items: center;
@@ -660,6 +669,8 @@ async function openProjectsFolder() {
   }
   .side {
     width: 100%;
+    border-radius: 6px;
+    border-bottom: 1px solid #343537;
   }
   .hero-spacer {
     min-height: 0;
