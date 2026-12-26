@@ -2,6 +2,6 @@
 export const LINKS = {
   name: 'CharacterCenter',
   project: 'https://github.com/CharacterCenter',
-  git: 'https://gitee.com/weivi_admin/character-center',
-  bilibili: 'https://space.bilibili.com/'
+  git: 'https://github.com/weivis',
+  bilibili: 'https://space.bilibili.com/4028423'
 };
