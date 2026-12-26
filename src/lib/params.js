@@ -1,0 +1,84 @@
+import schema from '../../shared/categories.json';
+
+export const CATS = schema.categories;
+export const ORDER = schema.order;
+export const TYPE_TEXT = { person: '真人', cg: 'CG' };
+
+export function isVisible(project, key) {
+  const c = CATS[key];
+  if (!c || !c.dependsOn) return true;
+  const v = project[c.dependsOn.key];
+  const cur = v && typeof v === 'object' ? v.项 : v;
+  return cur === c.dependsOn.value;
+}
+
+export function visibleKeys(project) {
+  return ORDER.filter((k) => isVisible(project, k));
+}
+
+export function noneLabel(key) {
+  const c = CATS[key];
+  return (c && c.noneLabel) || '无';
+}
+
+export function fieldTitle(key) {
+  const c = CATS[key];
+  return (c && c.zh) || key;
+}
+
+export function imageValue(project, key) {
+  const v = project[key];
+  if (v && typeof v === 'object') return { 类型: v.类型 || '无', 项: v.项 || '', 微调: v.微调 || '' };
+  return { 类型: '无', 项: '', 微调: '' };
+}
+
+export function modeValue(project, key) {
+  const v = project[key];
+  const cur = v && typeof v === 'object' ? v.项 : v;
+  const c = CATS[key];
+  return cur || (c && c.options && c.options[0].value) || '';
+}
+
+/** 预设列表（从 store.presets 里取） */
+export function presetList(presets, type, key) {
+  const t = presets[type === 'cg' ? 'cg' : 'person'];
+  return (t && t.categories && t.categories[key]) || [];
+}
+
+export function findPreset(presets, type, key, id) {
+  return presetList(presets, type, key).find((p) => String(p.id) === String(id)) || null;
+}
+
+export function baseName(p) {
+  if (!p) return '';
+  const parts = String(p).split(/[\\/]/);
+  return parts[parts.length - 1];
+}
+
+/** 参数当前值的展示文字 */
+export function valueText(project, presets, key) {
+  const c = CATS[key];
+  if (!c) return '';
+  if (c.kind === 'image') {
+    const v = imageValue(project, key);
+    if (v.类型 === '预设') {
+      const p = findPreset(presets, project.角色类型, key, v.项);
+      return p ? p.name : '预设已丢失';
+    }
+    if (v.类型 === '上传') return baseName(v.项) || '未选择';
+    return c.noneLabel || '无';
+  }
+  if (c.kind === 'mode') return modeValue(project, key);
+  return project[key] || '';
+}
+
+export function valueSource(project, key) {
+  const c = CATS[key];
+  if (c && c.kind === 'image') {
+    const v = imageValue(project, key);
+    if (v.类型 === '预设') return '预设';
+    if (v.类型 === '上传') return '上传';
+    return '';
+  }
+  return '';
+}

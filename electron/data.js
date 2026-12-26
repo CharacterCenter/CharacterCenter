@@ -1,0 +1,413 @@
+'use strict';
+/**
+ * CharacterCenter - 数据层：运行目录、设置、工程、历史记录
+ * 所有对外暴露给渲染进程的路径均为“相对 dataRoot”的正斜杠路径。
+ */
+const fs = require('fs');
+const path = require('path');
+const CATS = require('../shared/categories.json');
+
+let dataRoot = '';
+let runDir = '';
+
+const DEFAULT_SETTINGS = {
+  comfy: { host: '10.10.0.11', port: 8188 },
+  model: {
+    checkpoint: 'majicmixRealistic_v7.safetensors',
+    poseControl: true,
+    posePreprocess: true,
+    poseControlNet: 'control_v11p_sd15_openpose_fp16.safetensors',
+    poseStrength: 0.8,
+    refControl: false,
+    refControlNet: 'control_v11p_sd15_canny_fp16.safetensors',
+    refStrength: 0.45
+  },
+  sampler: {
+    width: 512,
+    height: 768,
+    steps: 25,
+    cfg: 6.5,
+    samplerName: 'dpmpp_2m',
+    scheduler: 'karras',
+    seed: -1
+  },
+  prompt: {
+    extraPositive: '',
+    extraNegative: ''
+  }
+};
+
+function pad(n) {
+  return String(n).padStart(2, '0');
+}
+
+function fmtTime(d) {
+  const t = d instanceof Date ? d : new Date(d);
+  return (
+    t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate()) + ' ' +
+    pad(t.getHours()) + ':' + pad(t.getMinutes()) + ':' + pad(t.getSeconds())
+  );
+}
+
+function ensureDir(dir) {
+  fs.mkdirSync(dir, { recursive: true });
+}
+
+function init(app) {
+  runDir = app.isPackaged ? path.dirname(app.getPath('exe')) : app.getAppPath();
+  dataRoot = path.join(runDir, 'CharacterCenterData');
+  ensureDir(path.join(dataRoot, 'projects'));
+  ensureDir(path.join(dataRoot, 'predefined'));
+  ensureDir(path.join(dataRoot, 'predefined', 'person'));
+  ensureDir(path.join(dataRoot, 'predefined', 'cg'));
+  // 先初始化预设（内含从内置资源拷贝、补齐目录结构）
+  require('./presets').init({
+    dataRoot,
+    bundledDir: bundledPredefinedDir(app),
+    categories: CATS
+  });
+}
+
+function bundledPredefinedDir(app) {
+  return app.isPackaged
+    ? path.join(process.resourcesPath, 'predefined')
+    : path.join(app.getAppPath(), 'resources', 'predefined');
+}
+
+function getDataRoot() {
+  return dataRoot;
+}
+
+/* ---------------- 路径工具 ---------------- */
+function toRel(abs) {
+  return path.relative(dataRoot, abs).split(path.sep).join('/');
+}
+function toAbs(rel) {
+  const abs = path.resolve(dataRoot, rel || '');
+  if (!abs.startsWith(path.resolve(dataRoot))) throw new Error('非法路径: ' + rel);
+  return abs;
+}
+function projectsDir() {
+  return path.join(dataRoot, 'projects');
+}
+function projectDir(id) {
+  return path.join(projectsDir(), String(id));
+}
+function projectFile(id) {
+  return path.join(projectDir(id), 'project.json');
+}
+
+/* ---------------- 设置 ---------------- */
+function mergeDeep(base, patch) {
+  if (Array.isArray(base) || typeof base !== 'object' || base === null) return patch === undefined ? base : patch;
+  const out = { ...base };
+  if (patch && typeof patch === 'object') {
+    for (const k of Object.keys(patch)) {
+      if (base[k] && typeof base[k] === 'object' && !Array.isArray(base[k])) out[k] = mergeDeep(base[k], patch[k]);
+      else if (patch[k] !== undefined) out[k] = patch[k];
+    }
+  }
+  return out;
+}
+
+function readSettings() {
+  const file = path.join(dataRoot, 'settings.json');
+  let raw = {};
+  try {
+    if (fs.existsSync(file)) raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (e) {
+    raw = {};
+  }
+  const s = mergeDeep(JSON.parse(JSON.stringify(DEFAULT_SETTINGS)), raw);
+  s.comfy.port = Number(s.comfy.port) || 8188;
+  for (const k of ['width', 'height', 'steps', 'seed']) s.sampler[k] = Number(s.sampler[k]);
+  s.sampler.cfg = Number(s.sampler.cfg);
+  s.model.poseStrength = Number(s.model.poseStrength);
+  s.model.refStrength = Number(s.model.refStrength);
+  return s;
+}
+
+function writeSettings(patch) {
+  const s = mergeDeep(readSettings(), patch || {});
+  fs.writeFileSync(path.join(dataRoot, 'settings.json'), JSON.stringify(s, null, 2), 'utf8');
+  return s;
+}
+
+/* ---------------- 参数默认值 ---------------- */
+function defaultParamValue(key) {
+  const c = CATS.categories[key];
+  if (!c) return '';
+  if (c.kind === 'image') return { 类型: '无', 项: '', 微调: '' };
+  if (c.kind === 'select') return c.options[0].value;
+  if (c.kind === 'mode') return { 类型: '选项', 项: c.options[0].value };
+  return '';
+}
+
+/* ---------------- 工程 ---------------- */
+function buildProject(id, name, type) {
+  const now = new Date();
+  const p = {
+    角色名: name,
+    创建时间: fmtTime(now),
+    工程ID: String(id),
+    角色类型: type === 'cg' ? 'cg' : 'person'
+  };
+  for (const key of CATS.order) p[key] = defaultParamValue(key);
+  p.预览图 = '';
+  p.更新时间 = fmtTime(now);
+  return p;
+}
+
+/** 工程对象 -> project.json 的存储格式（参数以中文名作为 key，与需求文档一致） */
+function projectToFile(p) {
+  const out = {};
+  for (const k of ['角色名', '创建时间', '工程ID', '角色类型']) out[k] = p[k];
+  for (const key of CATS.order) out[CATS.categories[key].zh] = p[key];
+  out.预览图 = p.预览图 || '';
+  out.更新时间 = p.更新时间 || p.创建时间;
+  return out;
+}
+
+/** project.json -> 工程对象（参数 key 映射回内部英文 key） */
+function projectFromFile(raw) {
+  const p = {};
+  for (const k of ['角色名', '创建时间', '工程ID', '角色类型', '预览图', '更新时间']) p[k] = raw[k];
+  for (const key of CATS.order) {
+    const zh = CATS.categories[key].zh;
+    p[key] = raw[zh] !== undefined ? raw[zh] : raw[key];
+    if (p[key] === undefined) delete p[key];
+  }
+  return normalizeProject(p);
+}
+
+function ensureProjectDirs(id) {  const dir = projectDir(id);
+  const dirs = ['history'];
+  for (const key of CATS.order) {
+    const c = CATS.categories[key];
+    if (c.dir) dirs.push(c.dir);
+  }
+  for (const d of new Set(dirs)) ensureDir(path.join(dir, d));
+}
+
+function normalizeProject(p) {
+  p.角色类型 = p.角色类型 === 'cg' ? 'cg' : 'person';
+  for (const key of CATS.order) {
+    const c = CATS.categories[key];
+    if (p[key] === undefined || p[key] === null) p[key] = defaultParamValue(key);
+    if (c.kind === 'image' && typeof p[key] !== 'object') p[key] = defaultParamValue(key);
+    if (c.kind === 'image') {
+      const v = p[key];
+      p[key] = {
+        类型: ['预设', '上传', '无'].includes(v.类型) ? v.类型 : '无',
+        项: typeof v.项 === 'string' ? v.项 : (typeof v.项 === 'number' ? String(v.项) : ''),
+        微调: typeof v.微调 === 'string' ? v.微调 : ''
+      };
+    }
+    if (c.kind === 'mode' && typeof p[key] !== 'object') p[key] = { 类型: '选项', 项: String(p[key]) };
+  }
+  if (p.预览图 === undefined) p.预览图 = '';
+  if (!p.更新时间) p.更新时间 = p.创建时间;
+  return p;
+}
+
+function createProject({ name, type }) {
+  const cleanName = String(name || '').trim();
+  if (!cleanName) throw new Error('角色名不能为空');
+  let id = Date.now();
+  while (fs.existsSync(projectDir(id))) id += 1;
+  ensureProjectDirs(id);
+  const p = buildProject(id, cleanName, type);
+  fs.writeFileSync(projectFile(id), JSON.stringify(projectToFile(p), null, 2), 'utf8');
+  return p;
+}
+
+function readProject(id) {
+  const file = projectFile(id);
+  if (!fs.existsSync(file)) throw new Error('工程不存在: ' + id);
+  const p = projectFromFile(JSON.parse(fs.readFileSync(file, 'utf8')));
+  ensureProjectDirs(id);
+  return p;
+}
+
+function writeProject(project) {
+  const id = String(project.工程ID);
+  if (!fs.existsSync(projectDir(id))) throw new Error('工程不存在: ' + id);
+  const p = normalizeProject({ ...project });
+  p.工程ID = id;
+  p.更新时间 = fmtTime(new Date());
+  fs.writeFileSync(projectFile(id), JSON.stringify(projectToFile(p), null, 2), 'utf8');
+  return p;
+}
+
+function deleteProject(id) {
+  const dir = projectDir(id);
+  if (!fs.existsSync(dir)) throw new Error('工程不存在');
+  fs.rmSync(dir, { recursive: true, force: true });
+  return true;
+}
+
+function listHistory(id) {
+  const dir = path.join(projectDir(id), 'history');
+  if (!fs.existsSync(dir)) return [];
+  const items = [];
+  for (const f of fs.readdirSync(dir)) {
+    if (!f.endsWith('.json')) continue;
+    try {
+      const j = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+      const stem = f.replace(/\.json$/, '');
+      const imgFile = j.图片 && fs.existsSync(path.join(dir, j.图片))
+        ? j.图片
+        : (fs.existsSync(path.join(dir, stem + '.png')) ? stem + '.png' : '');
+      items.push({
+        id: stem,
+        时间: j.时间 || '',
+        时间戳: Number(j.时间戳 || stem) || 0,
+        图片: imgFile ? `projects/${id}/history/${imgFile}` : '',
+        文件: `projects/${id}/history/${f}`,
+        数据: j
+      });
+    } catch (e) { /* 忽略损坏的记录 */ }
+  }
+  items.sort((a, b) => b.时间戳 - a.时间戳);
+  return items;
+}
+
+function listProjects() {
+  const dir = projectsDir();
+  const out = [];
+  if (!fs.existsSync(dir)) return out;
+  for (const name of fs.readdirSync(dir)) {
+    const pf = path.join(dir, name, 'project.json');
+    if (!fs.existsSync(pf)) continue;
+    try {
+      const p = projectFromFile(JSON.parse(fs.readFileSync(pf, 'utf8')));
+      const history = listHistory(p.工程ID);
+      const latest = history.find((h) => h.图片);
+      const cover = latest ? latest.图片 : '';
+      out.push({
+        工程ID: p.工程ID,
+        角色名: p.角色名,
+        角色类型: p.角色类型,
+        创建时间: p.创建时间,
+        更新时间: p.更新时间,
+        封面: cover,
+        图片数量: history.length,
+        预览图: p.预览图 || ''
+      });
+    } catch (e) { /* 跳过损坏工程 */ }
+  }
+  out.sort((a, b) => Number(b.工程ID) - Number(a.工程ID));
+  return out;
+}
+
+/* ---------------- 上传素材 ---------------- */
+function inspectImage(file) {
+  const ext = path.extname(file).toLowerCase();
+  if (!['.jpg', '.jpeg', '.png'].includes(ext)) return { ok: false, error: '仅支持 jpg / png 格式的图片' };
+  let buf;
+  try {
+    const fd = fs.openSync(file, 'r');
+    buf = Buffer.alloc(8);
+    fs.readSync(fd, buf, 0, 8, 0);
+    fs.closeSync(fd);
+  } catch (e) {
+    return { ok: false, error: '无法读取该文件' };
+  }
+  const isJpg = buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  const isPng = buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
+  if (!isJpg && !isPng) return { ok: false, error: '文件内容不是有效的 jpg / png 图片' };
+  return { ok: true, ext: isPng ? '.png' : (ext === '.jpeg' ? '.jpg' : ext) };
+}
+
+function rand(n) {
+  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  let s = '';
+  for (let i = 0; i < n; i++) s += chars[Math.floor(Math.random() * chars.length)];
+  return s;
+}
+
+/** 把外部图片拷贝进工程对应参数文件夹，自动重命名，返回相对工程的路径 */
+function saveUpload(projectId, categoryKey, srcPath) {
+  const c = CATS.categories[categoryKey];
+  if (!c || !c.dir) throw new Error('该参数不支持上传参考图');
+  const check = inspectImage(srcPath);
+  if (!check.ok) throw new Error(check.error);
+  const dir = path.join(projectDir(projectId), c.dir);
+  ensureDir(dir);
+  const name = `${categoryKey}_${Date.now().toString(36)}_${rand(3)}${check.ext}`;
+  fs.copyFileSync(srcPath, path.join(dir, name));
+  return `${c.dir}/${name}`;
+}
+
+function listUploads(projectId, categoryKey) {
+  const c = CATS.categories[categoryKey];
+  if (!c || !c.dir) return [];
+  const dir = path.join(projectDir(projectId), c.dir);
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir)
+    .filter((f) => /\.(jpe?g|png)$/i.test(f))
+    .map((f) => {
+      const full = path.join(dir, f);
+      const st = fs.statSync(full);
+      return { 文件: `${c.dir}/${f}`, 名称: f, mtime: st.mtimeMs };
+    })
+    .sort((a, b) => b.mtime - a.mtime);
+}
+
+/* ---------------- 历史记录写入 ---------------- */
+function writeHistory(projectId, imageBuffer, meta) {
+  const dir = path.join(projectDir(projectId), 'history');
+  ensureDir(dir);
+  let ts = Date.now();
+  while (fs.existsSync(path.join(dir, ts + '.png')) || fs.existsSync(path.join(dir, ts + '.json'))) ts += 1;
+  const imgName = ts + '.png';
+  fs.writeFileSync(path.join(dir, imgName), imageBuffer);
+  const record = {
+    时间: fmtTime(ts),
+    时间戳: ts,
+    角色名: meta.角色名 || '',
+    工程ID: String(projectId),
+    图片: imgName,
+    使用的参数项: meta.params || {},
+    提示词: meta.prompts || {},
+    生成参数: meta.sampler || {},
+    使用的素材: meta.refs || []
+  };
+  fs.writeFileSync(path.join(dir, ts + '.json'), JSON.stringify(record, null, 2), 'utf8');
+  // 更新工程预览图
+  try {
+    const p = readProject(projectId);
+    p.预览图 = `projects/${projectId}/history/${imgName}`;
+    writeProject(p);
+  } catch (e) { /* ignore */ }
+  return { id: String(ts), 图片: `projects/${projectId}/history/${imgName}`, 时间: record.时间 };
+}
+
+module.exports = {
+  CATS,
+  DEFAULT_SETTINGS,
+  init,
+  fmtTime,
+  ensureDir,
+  getDataRoot,
+  toRel,
+  toAbs,
+  projectsDir,
+  projectDir,
+  projectFile,
+  readSettings,
+  writeSettings,
+  defaultParamValue,
+  normalizeProject,
+  createProject,
+  readProject,
+  writeProject,
+  deleteProject,
+  listProjects,
+  listHistory,
+  inspectImage,
+  saveUpload,
+  listUploads,
+  writeHistory
+};

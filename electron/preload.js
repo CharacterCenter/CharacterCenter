@@ -1,0 +1,69 @@
+'use strict';
+const { contextBridge, ipcRenderer } = require('electron');
+
+function toUrl(rel, version) {
+  if (!rel) return '';
+  const clean = String(rel).replace(/\\/g, '/').replace(/^\/+/, '');
+  const encoded = clean.split('/').map(encodeURIComponent).join('/');
+  return 'ccfile://local/' + encoded + (version ? '?v=' + encodeURIComponent(version) : '');
+}
+
+const api = {
+  fileUrl: toUrl,
+  win: {
+    minimize: () => ipcRenderer.send('win:minimize'),
+    toggleMaximize: () => ipcRenderer.send('win:toggle-max'),
+    close: () => ipcRenderer.send('win:close'),
+    onMaxState: (cb) => {
+      const fn = (_e, v) => cb(v);
+      ipcRenderer.on('win:max-state', fn);
+      return () => ipcRenderer.removeListener('win:max-state', fn);
+    }
+  },
+  app: {
+    info: () => ipcRenderer.invoke('app:info'),
+    openExternal: (url) => ipcRenderer.invoke('app:openExternal', url),
+    showItem: (rel) => ipcRenderer.invoke('app:showItem', rel),
+    openPath: (rel) => ipcRenderer.invoke('app:openPath', rel),
+    copyText: (text) => ipcRenderer.invoke('app:copyText', text)
+  },
+  settings: {
+    get: () => ipcRenderer.invoke('settings:get'),
+    save: (patch) => ipcRenderer.invoke('settings:save', patch)
+  },
+  comfy: {
+    test: (cfg) => ipcRenderer.invoke('comfy:test', cfg),
+    models: (cfg) => ipcRenderer.invoke('comfy:models', cfg)
+  },
+  projects: {
+    list: () => ipcRenderer.invoke('projects:list'),
+    create: (payload) => ipcRenderer.invoke('projects:create', payload),
+    open: (id) => ipcRenderer.invoke('projects:open', id),
+    save: (project) => ipcRenderer.invoke('projects:save', project),
+    importFolder: () => ipcRenderer.invoke('projects:import')
+  },
+  presets: {
+    getAll: () => ipcRenderer.invoke('presets:get'),
+    add: (type, categoryKey) => ipcRenderer.invoke('presets:add', { type, categoryKey }),
+    update: (payload) => ipcRenderer.invoke('presets:update', payload),
+    remove: (payload) => ipcRenderer.invoke('presets:remove', payload),
+    openFolder: () => ipcRenderer.invoke('presets:openFolder'),
+    uploads: (projectId, categoryKey) => ipcRenderer.invoke('presets:uploads', { projectId, categoryKey }),
+    pickUpload: (projectId, categoryKey) => ipcRenderer.invoke('presets:pickUpload', { projectId, categoryKey })
+  },
+  generate: {
+    start: (projectId) => ipcRenderer.invoke('generate:start', projectId),
+    onEvent: (cb) => {
+      const fn = (_e, payload) => cb(payload);
+      ipcRenderer.on('cc:job', fn);
+      return () => ipcRenderer.removeListener('cc:job', fn);
+    }
+  },
+  history: {
+    list: (projectId) => ipcRenderer.invoke('history:list', projectId),
+    exportImage: (payload) => ipcRenderer.invoke('history:exportImage', payload),
+    exportJson: (payload) => ipcRenderer.invoke('history:exportJson', payload)
+  }
+};
+
+contextBridge.exposeInMainWorld('cc', api);

@@ -1,0 +1,601 @@
+'use strict';
+/**
+ * CharacterCenter - ComfyUI 客户端 + 提示词/工作流构建 + 生成编排
+ */
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const WebSocket = require('ws');
+const data = require('./data');
+const presets = require('./presets');
+
+const CATS = data.CATS;
+const GEN_TIMEOUT = 10 * 60 * 1000;
+
+/* =============================== HTTP 基础 =============================== */
+function baseUrl(cfg) {
+  return `http://${cfg.host}:${cfg.port}`;
+}
+
+async function fetchWithTimeout(url, opts, timeout) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeout || 15000);
+  try {
+    return await fetch(url, { ...(opts || {}), signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function httpJson(url, opts, timeout) {
+  let res;
+  try {
+    res = await fetchWithTimeout(url, opts, timeout);
+  } catch (e) {
+    if (e.name === 'AbortError') throw new Error('请求 ComfyUI 超时，请检查服务器地址与端口');
+    throw new Error('无法连接到 ComfyUI 服务器（' + url.replace(/^https?:\/\//, '').split('/')[0] + '），请确认服务已启动');
+  }
+  const text = await res.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch (e) { json = null; }
+  if (!res.ok) {
+    const msg = (json && json.error && (json.error.message || json.error)) || text.slice(0, 300) || res.statusText;
+    const err = new Error(String(msg));
+    err.httpStatus = res.status;
+    err.body = json;
+    throw err;
+  }
+  return json;
+}
+
+async function testConnection(cfg) {
+  const t0 = Date.now();
+  const stats = await httpJson(`${baseUrl(cfg)}/system_stats`, {}, 6000);
+  return {
+    ok: true,
+    latency: Date.now() - t0,
+    version: stats?.system?.comfyui_version || '',
+    python: (stats?.system?.python_version || '').split(' ')[0],
+    devices: (stats?.devices || []).map((d) => ({ name: d.name, vram: d.vram_total }))
+  };
+}
+
+const objectInfoCache = new Map();
+async function getObjectInfo(cfg, force) {
+  const key = baseUrl(cfg);
+  const hit = objectInfoCache.get(key);
+  if (!force && hit && Date.now() - hit.t < 30000) return hit.v;
+  const v = await httpJson(`${baseUrl(cfg)}/object_info`, {}, 20000);
+  objectInfoCache.set(key, { t: Date.now(), v });
+  return v;
+}
+
+async function getModels(cfg) {
+  const o = await getObjectInfo(cfg);
+  const pick = (cls, field) => {
+    const req = o[cls] && o[cls].input && o[cls].input.required && o[cls].input.required[field];
+    const arr = req && req[0];
+    return Array.isArray(arr) ? arr : [];
+  };
+  return {
+    checkpoints: pick('CheckpointLoaderSimple', 'ckpt_name'),
+    controlNets: pick('ControlNetLoader', 'control_net_name'),
+    samplers: pick('KSampler', 'sampler_name'),
+    schedulers: pick('KSampler', 'scheduler'),
+    nodes: {
+      openpose: !!o.OpenposePreprocessor,
+      canny: !!o.Canny
+    },
+    classes: Object.keys(o)
+  };
+}
+
+async function uploadImage(cfg, absPath, name) {
+  const buf = fs.readFileSync(absPath);
+  const isPng = path.extname(absPath).toLowerCase() === '.png';
+  const form = new FormData();
+  form.append('image', new Blob([buf], { type: isPng ? 'image/png' : 'image/jpeg' }), name);
+  form.append('overwrite', 'true');
+  form.append('type', 'input');
+  let res;
+  try {
+    res = await fetchWithTimeout(`${baseUrl(cfg)}/upload/image`, { method: 'POST', body: form }, 30000);
+  } catch (e) {
+    throw new Error('上传参考图到 ComfyUI 失败：' + e.message);
+  }
+  const text = await res.text();
+  if (!res.ok) throw new Error('上传参考图到 ComfyUI 失败：' + text.slice(0, 200));
+  const j = JSON.parse(text);
+  return j.subfolder ? `${j.subfolder}/${j.name}` : j.name;
+}
+
+function formatPromptError(body) {
+  if (!body) return '';
+  const err = body.error;
+  let msg = err ? (typeof err === 'string' ? err : err.message || '未知错误') : '';
+  if (err && err.details) msg += '：' + err.details;
+  const parts = [];
+  const ne = body.node_errors || {};
+  for (const nid of Object.keys(ne)) {
+    const info = ne[nid] || {};
+    for (const e of info.errors || []) {
+      parts.push(`${info.class_type || nid}：${e.message || ''}${e.details ? '（' + e.details + '）' : ''}`);
+    }
+  }
+  if (parts.length) msg += (msg ? '\n' : '') + parts.join('\n');
+  return msg || 'ComfyUI 拒绝了该工作流';
+}
+
+async function submitPrompt(cfg, workflow, clientId) {
+  const res = await fetchWithTimeout(
+    `${baseUrl(cfg)}/prompt`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt: workflow, client_id: clientId })
+    },
+    30000
+  );
+  const text = await res.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch (e) { /* ignore */ }
+  if (!res.ok) {
+    const e = new Error(formatPromptError(json) || text.slice(0, 300));
+    e.body = json;
+    throw e;
+  }
+  return json;
+}
+
+async function fetchHistoryEntry(cfg, promptId) {
+  try {
+    const h = await httpJson(`${baseUrl(cfg)}/history/${promptId}`, {}, 8000);
+    return (h && h[promptId]) || null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function extractHistoryError(entry) {
+  try {
+    if (entry.status && entry.status.status_str === 'error') {
+      const msgs = entry.status.messages || [];
+      for (const m of msgs) {
+        if (m[0] === 'execution_error') {
+          const d = m[1] || {};
+          return `${d.node_type || '节点'} 执行出错：${String(d.exception_message || '').trim().split('\n')[0]}`;
+        }
+      }
+      return 'ComfyUI 执行失败';
+    }
+  } catch (e) { /* ignore */ }
+  return null;
+}
+
+function findOutputImage(entry) {
+  const outputs = (entry && entry.outputs) || {};
+  for (const nid of Object.keys(outputs)) {
+    const imgs = outputs[nid] && outputs[nid].images;
+    if (Array.isArray(imgs) && imgs.length) return imgs[imgs.length - 1];
+  }
+  return null;
+}
+
+async function downloadImage(cfg, info) {
+  const q = `filename=${encodeURIComponent(info.filename)}&subfolder=${encodeURIComponent(info.subfolder || '')}&type=${encodeURIComponent(info.type || 'output')}`;
+  let res;
+  try {
+    res = await fetchWithTimeout(`${baseUrl(cfg)}/view?${q}`, {}, 30000);
+  } catch (e) {
+    throw new Error('下载生成结果失败：' + e.message);
+  }
+  if (!res.ok) throw new Error('下载生成结果失败：HTTP ' + res.status);
+  return Buffer.from(await res.arrayBuffer());
+}
+
+/**
+ * 等待任务完成：WebSocket 监听实时进度 + 轮询 /history 兜底
+ */
+function waitForPrompt(cfg, promptId, clientId, onUpdate) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let ws = null;
+    let pollTimer = null;
+    let timeoutTimer = null;
+    let lastPhase = '';
+    let lastPercent = -1;
+
+    const emit = (phase, percent) => {
+      const p = Math.max(0, Math.min(100, Math.round(percent)));
+      if (phase === lastPhase && p === lastPercent) return;
+      lastPhase = phase;
+      lastPercent = p;
+      try { onUpdate({ phase, percent: p }); } catch (e) { /* ignore */ }
+    };
+
+    const cleanup = () => {
+      clearInterval(pollTimer);
+      clearTimeout(timeoutTimer);
+      try { if (ws) ws.close(); } catch (e) { /* ignore */ }
+    };
+
+    const fail = (msg) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(new Error(msg));
+    };
+
+    const finish = async () => {
+      if (settled) return;
+      const entry = await fetchHistoryEntry(cfg, promptId);
+      if (!entry) return;
+      const errMsg = extractHistoryError(entry);
+      if (errMsg) return fail(errMsg);
+      const img = findOutputImage(entry);
+      if (!img) return; // 还没写出结果，继续轮询
+      settled = true;
+      cleanup();
+      emit('生成完成', 100);
+      resolve({ entry, image: img });
+    };
+
+    timeoutTimer = setTimeout(() => fail('生成超时（超过 10 分钟），请检查 ComfyUI 服务器状态'), GEN_TIMEOUT);
+    emit('排队中', 2);
+
+    try {
+      ws = new WebSocket(`ws://${cfg.host}:${cfg.port}/ws?clientId=${encodeURIComponent(clientId)}`);
+      ws.on('message', (raw) => {
+        let m;
+        try { m = JSON.parse(raw.toString()); } catch (e) { return; }
+        const d = m.data || {};
+        if (d.prompt_id && d.prompt_id !== promptId) return;
+        if (m.type === 'execution_start') emit('开始执行', 4);
+        else if (m.type === 'execution_cached') emit('加载缓存', 5);
+        else if (m.type === 'progress') {
+          const pct = 5 + (95 * Number(d.value || 0)) / Math.max(1, Number(d.max || 1));
+          emit('采样生成中', pct);
+        } else if (m.type === 'executed') {
+          emit('解码与保存', 98);
+        } else if (m.type === 'execution_success') {
+          finish();
+        } else if (m.type === 'execution_error') {
+          fail(`${d.node_type || '节点'} 执行出错：${String(d.exception_message || '').trim().split('\n')[0]}`);
+        } else if (m.type === 'execution_interrupted') {
+          fail('任务被中断');
+        }
+      });
+      ws.on('error', () => { /* 依靠轮询兜底 */ });
+    } catch (e) { /* 忽略 ws 创建失败 */ }
+
+    pollTimer = setInterval(async () => {
+      if (settled) return;
+      try {
+        const entry = await fetchHistoryEntry(cfg, promptId);
+        if (entry) {
+          const errMsg = extractHistoryError(entry);
+          if (errMsg) return fail(errMsg);
+          if (findOutputImage(entry)) return finish();
+          return;
+        }
+        const q = await httpJson(`${baseUrl(cfg)}/queue`, {}, 6000).catch(() => null);
+        if (!q) return;
+        const running = q.queue_running || [];
+        const pending = q.queue_pending || [];
+        const isRunning = running.some((item) => Array.isArray(item) && item[1] === promptId);
+        if (isRunning) {
+          emit('执行中', Math.max(4, lastPercent < 4 ? 4 : lastPercent));
+        } else {
+          const idx = pending.findIndex((item) => Array.isArray(item) && item[1] === promptId);
+          if (idx >= 0) emit(`排队中（前面还有 ${idx} 个任务）`, 2);
+        }
+      } catch (e) { /* 网络抖动，继续轮询 */ }
+    }, 1500);
+  });
+}
+
+/* =============================== 提示词构建 =============================== */
+function isDependencyMet(project, dep) {
+  if (!dep) return true;
+  const v = project[dep.key];
+  const cur = v && typeof v === 'object' ? v.项 : v;
+  return cur === dep.value;
+}
+
+function activeKeys(project) {
+  return CATS.order.filter((key) => {
+    const c = CATS.categories[key];
+    if (c.dependsOn && !isDependencyMet(project, c.dependsOn)) return false;
+    return true;
+  });
+}
+
+/** 解析某个图片参数当前的素材（路径 / 预设 tags / 来源文字） */
+function resolveImageParam(project, key) {
+  const c = CATS.categories[key];
+  const v = project[key] || { 类型: '无', 项: '', 微调: '' };
+  const res = { source: 'none', tags: '', negativeTags: '', refine: v.微调 || '', abs: '', name: '', presetId: '' };
+  if (v.类型 === '预设' && v.项) {
+    const p = presets.resolvePreset(project.角色类型, key, v.项);
+    if (p) {
+      res.source = 'preset';
+      res.tags = p.tags || '';
+      res.abs = p.abs;
+      res.name = p.name;
+      res.presetId = String(v.项);
+    } else {
+      res.source = 'missing';
+      res.name = '预设已丢失';
+    }
+  } else if (v.类型 === '上传' && v.项) {
+    const abs = path.join(data.projectDir(project.工程ID), v.项);
+    res.source = 'upload';
+    res.abs = fs.existsSync(abs) ? abs : '';
+    res.name = path.basename(v.项);
+    if (!res.abs) res.name = '素材文件缺失';
+  } else {
+    res.source = 'none';
+    res.tags = c.noneTags || '';
+    res.name = v.类型 === '无' ? (c.noneLabel || '无') : '';
+  }
+  return res;
+}
+
+const APPEARANCE_PRIORITY = ['skirt', 'top', 'bottom', 'hairstyle', 'headwear', 'face', 'legsWear', 'shoes'];
+
+/**
+ * 生成提示词 + 生成工作流所需的参考图
+ */
+function buildPrompt({ project, settings }) {
+  const type = project.角色类型 === 'cg' ? 'cg' : 'person';
+  const keys = activeKeys(project);
+  const details = {};
+  const usedParams = {};
+  const refs = { pose: null, appearance: null };
+
+  const quality = type === 'cg'
+    ? 'masterpiece, best quality, anime style illustration, cel shading, clean lineart, vibrant colors, detailed eyes, full body, simple background'
+    : 'masterpiece, best quality, photorealistic, realistic photo, raw photo, natural skin texture, soft studio lighting, full body, simple gray background, 8k, ultra detailed';
+
+  const parts = [quality];
+
+  for (const key of keys) {
+    const c = CATS.categories[key];
+    const value = project[key];
+    if (c.kind === 'image') {
+      const r = resolveImageParam(project, key);
+      details[key] = r;
+      const tagsText = [r.tags, r.refine].filter((s) => s && s.trim()).join(', ');
+      if (tagsText) parts.push(tagsText);
+      usedParams[c.zh] = {
+        类型: (value && value.类型) || '无',
+        项: (value && value.项) || '',
+        名称: r.name || '',
+        微调: r.refine || '',
+        提示词片段: tagsText
+      };
+      if (key === 'pose' && r.abs) refs.pose = { abs: r.abs, category: key, name: r.name };
+      if (APPEARANCE_PRIORITY.includes(key) && r.abs) {
+        if (!refs.appearance || APPEARANCE_PRIORITY.indexOf(key) < APPEARANCE_PRIORITY.indexOf(refs.appearance.category)) {
+          refs.appearance = { abs: r.abs, category: key, name: r.name };
+        }
+      }
+    } else if (c.kind === 'select') {
+      const opt = c.options.find((o) => o.value === value) || c.options[0];
+      if (opt && opt.tags) parts.push(opt.tags);
+      usedParams[c.zh] = value || '';
+    } else if (c.kind === 'mode') {
+      const cur = value && typeof value === 'object' ? value.项 : value;
+      const opt = c.options.find((o) => o.value === cur) || c.options[0];
+      if (opt && opt.tags) parts.push(opt.tags);
+      usedParams[c.zh] = { 类型: '选项', 项: cur };
+    }
+  }
+
+  const extraPos = (settings.prompt && settings.prompt.extraPositive) || '';
+  if (extraPos.trim()) parts.push(extraPos.trim());
+
+  const positive = parts.join(', ').replace(/\s*,\s*/g, ', ').replace(/(,\s*)+/g, ', ').trim();
+  let negative = 'lowres, bad anatomy, bad hands, extra fingers, missing fingers, extra limbs, deformed, disfigured, mutated hands, poorly drawn face, text, watermark, signature, username, worst quality, low quality, jpeg artifacts, blurry, cropped, out of frame, nsfw';
+  const extraNeg = (settings.prompt && settings.prompt.extraNegative) || '';
+  if (extraNeg.trim()) negative += ', ' + extraNeg.trim();
+
+  return { positive, negative, details, usedParams, refs, keys };
+}
+
+/* =============================== 工作流构建 =============================== */
+function buildWorkflow({ prompt, settings, project, uploads, seed }) {
+  const m = settings.model;
+  const s = settings.sampler;
+  const wf = {};
+  let nextId = 10;
+  const add = (cls, inputs) => {
+    const id = String(nextId++);
+    wf[id] = { class_type: cls, inputs };
+    return id;
+  };
+
+  wf['1'] = { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: m.checkpoint } };
+  wf['2'] = { class_type: 'CLIPTextEncode', inputs: { text: prompt.positive, clip: ['1', 1] } };
+  wf['3'] = { class_type: 'CLIPTextEncode', inputs: { text: prompt.negative, clip: ['1', 1] } };
+  wf['4'] = { class_type: 'EmptyLatentImage', inputs: { width: s.width, height: s.height, batch_size: 1 } };
+
+  let pos = ['2', 0];
+  let neg = ['3', 0];
+
+  // 外观参考控制（Canny 边缘）
+  if (m.refControl && uploads.ref) {
+    const cnet = add('ControlNetLoader', { control_net_name: m.refControlNet });
+    const img = add('LoadImage', { image: uploads.ref });
+    const edges = add('Canny', { image: [img, 0], low_threshold: 0.4, high_threshold: 0.8 });
+    const apply = add('ControlNetApplyAdvanced', {
+      positive: pos,
+      negative: neg,
+      control_net: [cnet, 0],
+      image: [edges, 0],
+      strength: Number(m.refStrength),
+      start_percent: 0,
+      end_percent: 1.0,
+      vae: ['1', 2]
+    });
+    pos = [apply, 0];
+    neg = [apply, 1];
+  }
+
+  // 姿势控制（OpenPose）
+  if (m.poseControl && uploads.pose) {
+    const cnet = add('ControlNetLoader', { control_net_name: m.poseControlNet });
+    const img = add('LoadImage', { image: uploads.pose });
+    let imgOut = [img, 0];
+    if (m.posePreprocess) {
+      const pp = add('OpenposePreprocessor', {
+        image: imgOut,
+        detect_hand: 'enable',
+        detect_body: 'enable',
+        detect_face: 'enable',
+        resolution: 512
+      });
+      imgOut = [pp, 0];
+    }
+    const apply = add('ControlNetApplyAdvanced', {
+      positive: pos,
+      negative: neg,
+      control_net: [cnet, 0],
+      image: imgOut,
+      strength: Number(m.poseStrength),
+      start_percent: 0,
+      end_percent: 1.0,
+      vae: ['1', 2]
+    });
+    pos = [apply, 0];
+    neg = [apply, 1];
+  }
+
+  wf['5'] = {
+    class_type: 'KSampler',
+    inputs: {
+      model: ['1', 0],
+      seed: seed,
+      steps: Number(s.steps),
+      cfg: Number(s.cfg),
+      sampler_name: s.samplerName,
+      scheduler: s.scheduler,
+      positive: pos,
+      negative: neg,
+      latent_image: ['4', 0],
+      denoise: 1
+    }
+  };
+  wf['6'] = { class_type: 'VAEDecode', inputs: { samples: ['5', 0], vae: ['1', 2] } };
+  wf['7'] = { class_type: 'SaveImage', inputs: { images: ['6', 0], filename_prefix: 'CharacterCenter/' + project.工程ID } };
+
+  // 按 id 排序，便于阅读
+  const ordered = {};
+  for (const k of Object.keys(wf).sort((a, b) => Number(a) - Number(b))) ordered[k] = wf[k];
+  return ordered;
+}
+
+/* =============================== 生成编排 =============================== */
+async function generate({ project, settings, onUpdate }) {
+  const notify = (phase, percent) => {
+    try { onUpdate({ phase, percent }); } catch (e) { /* ignore */ }
+  };
+
+  notify('准备提示词与素材', 1);
+  const prompt = buildPrompt({ project, settings });
+  const cfg = settings.comfy;
+  const clientId = crypto.randomUUID();
+
+  // 校验依赖节点
+  const models = await getModels(cfg);
+  if (!settings.model.checkpoint) throw new Error('尚未在设置中选择检查点模型');
+  if (!models.checkpoints.includes(settings.model.checkpoint)) {
+    throw new Error(`ComfyUI 服务器上找不到检查点模型「${settings.model.checkpoint}」，请在“设置”中重新选择，或按“帮助 → 模型文件”下载`);
+  }
+  const needPose = settings.model.poseControl && prompt.refs.pose;
+  if (needPose) {
+    if (!models.controlNets.includes(settings.model.poseControlNet)) {
+      throw new Error(`找不到姿势控制模型「${settings.model.poseControlNet}」，请在“设置”中重新选择 ControlNet 模型`);
+    }
+    if (settings.model.posePreprocess && !models.nodes.openpose) {
+      throw new Error('ComfyUI 缺少 OpenposePreprocessor 节点（来自 comfyui_controlnet_aux 插件），无法从姿势参考图提取骨架');
+    }
+  }
+  const needRef = settings.model.refControl && prompt.refs.appearance;
+  if (needRef) {
+    if (!models.controlNets.includes(settings.model.refControlNet)) {
+      throw new Error(`找不到外观参考控制模型「${settings.model.refControlNet}」，请在“设置”中重新选择 ControlNet 模型`);
+    }
+    if (!models.nodes.canny) throw new Error('ComfyUI 缺少 Canny 节点，无法进行外观参考控制');
+  }
+
+  // 上传参考图
+  const uploads = { pose: null, ref: null };
+  const usedRefs = [];
+  if (needPose) {
+    notify('上传姿势参考图', 3);
+    const name = `cc_${project.工程ID}_pose_${Date.now().toString(36)}${path.extname(prompt.refs.pose.abs).toLowerCase()}`;
+    uploads.pose = await uploadImage(cfg, prompt.refs.pose.abs, name);
+    usedRefs.push({ 角色: '姿势参考', 分类: prompt.refs.pose.category, 名称: prompt.refs.pose.name, 文件: uploads.pose });
+  }
+  if (needRef) {
+    notify('上传外观参考图', 5);
+    const name = `cc_${project.工程ID}_ref_${Date.now().toString(36)}${path.extname(prompt.refs.appearance.abs).toLowerCase()}`;
+    uploads.ref = await uploadImage(cfg, prompt.refs.appearance.abs, name);
+    usedRefs.push({ 角色: '外观参考', 分类: prompt.refs.appearance.category, 名称: prompt.refs.appearance.name, 文件: uploads.ref });
+  }
+
+  const seed = Number(settings.sampler.seed) >= 0 ? Math.floor(Number(settings.sampler.seed)) : Math.floor(Math.random() * 2147483647);
+  const workflow = buildWorkflow({ prompt, settings, project, uploads, seed });
+
+  notify('提交任务到 ComfyUI', 7);
+  const submitted = await submitPrompt(cfg, workflow, clientId);
+  const promptId = submitted.prompt_id;
+
+  const { image } = await waitForPrompt(cfg, promptId, clientId, ({ phase, percent }) => {
+    onUpdate({ phase, percent });
+  });
+
+  notify('下载生成结果', 99);
+  const buffer = await downloadImage(cfg, image);
+  if (!(buffer[0] === 0x89 && buffer[1] === 0x50) && !(buffer[0] === 0xff && buffer[1] === 0xd8)) {
+    throw new Error('ComfyUI 返回的结果不是有效的图片数据');
+  }
+
+  const record = data.writeHistory(project.工程ID, buffer, {
+    角色名: project.角色名,
+    params: prompt.usedParams,
+    prompts: { 正向提示词: prompt.positive, 负向提示词: prompt.negative },
+    sampler: {
+      种子: seed,
+      步数: settings.sampler.steps,
+      CFG: settings.sampler.cfg,
+      宽度: settings.sampler.width,
+      高度: settings.sampler.height,
+      采样器: settings.sampler.samplerName,
+      调度器: settings.sampler.scheduler,
+      检查点: settings.model.checkpoint,
+      姿势控制: needPose ? `OpenPose (${settings.model.poseStrength})` : '未启用',
+      外观参考控制: needRef ? `${settings.model.refControlNet} (${settings.model.refStrength})` : '未启用',
+      任务ID: promptId
+    },
+    图片: image.filename,
+    refs: usedRefs
+  });
+
+  return { record, prompt, workflow, seed };
+}
+
+module.exports = {
+  testConnection,
+  getModels,
+  getObjectInfo,
+  buildPrompt,
+  buildWorkflow,
+  resolveImageParam,
+  activeKeys,
+  generate,
+  uploadImage,
+  submitPrompt,
+  downloadImage
+};

@@ -1,0 +1,389 @@
+/* ============================================================
+   CharacterCenter · VS Code Dark Modern 风格
+   ============================================================ */
+:root {
+  /* 表面 */
+  --bg: #1e1e1e;            /* 编辑区 */
+  --bg-deep: #181818;       /* 标题栏 / 活动栏 */
+  --bg-2: #252526;          /* 侧边栏 / 面板 */
+  --bg-3: #2d2d30;          /* 次级浮层 */
+  --bg-4: #37373d;          /* 选中 / 悬浮 */
+  --bg-input: #3c3c3c;      /* 输入框 */
+  --bg-widget: #252526;     /* 下拉、通知 */
+  --bg-hover: #2a2d2e;
+  --bg-active: #37373d;
+  /* 边框 */
+  --border: #3c3c3c;
+  --border-2: #4a4a4a;
+  --border-soft: #2b2b2b;
+  /* 文本 */
+  --text: #cccccc;
+  --text-2: #b3b3b3;
+  --text-3: #8b8b8b;
+  --text-4: #6e6e6e;
+  /* 强调 */
+  --accent: #0078d4;
+  --accent-2: #1a8ce8;
+  --accent-deep: #0e639c;
+  --accent-soft: rgba(0, 120, 212, 0.18);
+  --accent-border: #007fd4;
+  --link: #3794ff;
+  --focus: #007fd4;
+  /* 语义色 */
+  --ok: #3fb950;
+  --ok-2: #89d185;
+  --ok-soft: rgba(63, 185, 80, 0.14);
+  --err: #f14c4c;
+  --err-2: #f48771;
+  --err-soft: rgba(241, 76, 76, 0.14);
+  --warn: #cca700;
+  --warn-2: #cca700;
+  --purple: #c586c0;
+  /* 形状 */
+  --radius: 4px;
+  --radius-sm: 2px;
+  --titlebar-h: 35px;
+  --statusbar-h: 22px;
+  --activitybar-w: 48px;
+  --tabbar-h: 35px;
+  --font: 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+  --mono: Consolas, 'Cascadia Mono', 'Courier New', monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 13px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  cursor: default;
+}
+
+button {
+  font-family: inherit;
+}
+
+input,
+textarea,
+select {
+  font-family: inherit;
+  user-select: text;
+}
+
+img {
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+}
+
+/* ---------------- 滚动条（VS Code 风格） ---------------- */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(121, 121, 121, 0.4);
+  border-radius: 5px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(121, 121, 121, 0.7);
+  background-clip: padding-box;
+  border: 2px solid transparent;
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* ---------------- 按钮 ---------------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: #3a3d41;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.1s, border-color 0.1s, color 0.1s;
+}
+.btn:hover {
+  background: #45494e;
+}
+.btn:active {
+  background: #383b3f;
+}
+.btn:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: 1px;
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+  pointer-events: none;
+}
+.btn.primary {
+  background: var(--accent-deep);
+  border-color: var(--accent-deep);
+  color: #fff;
+}
+.btn.primary:hover {
+  background: #1177bb;
+  border-color: #1177bb;
+}
+.btn.primary:active {
+  background: #0d5a8f;
+}
+.btn.ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-2);
+}
+.btn.ghost:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #e7e7e7;
+}
+.btn.danger {
+  background: transparent;
+  border-color: rgba(241, 76, 76, 0.5);
+  color: var(--err-2);
+}
+.btn.danger:hover {
+  background: var(--err-soft);
+  border-color: var(--err);
+}
+.btn.sm {
+  height: 24px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+.btn.lg {
+  height: 34px;
+  padding: 0 18px;
+  font-size: 13px;
+}
+.btn.block {
+  width: 100%;
+}
+.btn svg {
+  flex: none;
+}
+
+/* 图标按钮（工具栏） */
+.icon-btn {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #c5c5c5;
+  cursor: pointer;
+}
+.icon-btn:hover {
+  background: rgba(90, 93, 94, 0.31);
+  color: #fff;
+}
+
+/* ---------------- 表单 ---------------- */
+.input,
+.textarea {
+  width: 100%;
+  background: var(--bg-input);
+  border: 1px solid var(--bg-input);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  padding: 5px 8px;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.12s;
+}
+.input {
+  height: 28px;
+}
+.input:hover,
+.textarea:hover {
+  border-color: #5a5a5a;
+}
+.input:focus,
+.textarea:focus {
+  border-color: var(--focus);
+  outline: none;
+  box-shadow: none;
+}
+.input::placeholder,
+.textarea::placeholder {
+  color: #8b8b8b;
+}
+.textarea {
+  resize: vertical;
+  min-height: 64px;
+  line-height: 1.55;
+}
+select.input {
+  cursor: pointer;
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, #c5c5c5 50%), linear-gradient(135deg, #c5c5c5 50%, transparent 50%);
+  background-position: calc(100% - 14px) 50%, calc(100% - 9px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  padding-right: 26px;
+}
+select.input option {
+  background: #252526;
+  color: var(--text);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.field > label,
+.field-label {
+  font-size: 12px;
+  color: var(--text-2);
+}
+.field .hint {
+  font-size: 12px;
+  color: var(--text-3);
+  line-height: 1.55;
+}
+
+/* ---------------- 通用 ---------------- */
+.muted {
+  color: var(--text-3);
+}
+.mono {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.spacer {
+  flex: 1;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  line-height: 1;
+  background: rgba(255, 255, 255, 0.08);
+  color: #c8c8c8;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+.tag.accent {
+  background: rgba(0, 120, 212, 0.28);
+  color: #75beff;
+}
+.tag.ok {
+  background: rgba(63, 185, 80, 0.16);
+  color: #73c991;
+}
+.tag.err {
+  background: rgba(241, 76, 76, 0.16);
+  color: var(--err-2);
+}
+.tag.purple {
+  background: rgba(197, 134, 192, 0.18);
+  color: #d7a6d3;
+}
+.tag.warn {
+  background: rgba(204, 167, 0, 0.16);
+  color: #e2c08d;
+}
+.tag.mini {
+  height: 16px;
+  padding: 0 4px;
+  font-size: 10px;
+}
+
+.kbd {
+  display: inline-block;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-bottom-width: 1px;
+  border-radius: 3px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-2);
+  background: var(--bg-3);
+}
+
+.selectable {
+  cursor: pointer;
+}
+
+/* 通用淡入 */
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.12s ease;
+}
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+
+/* 旋转指示 */
+.spin {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  border-top-color: #fff;
+  display: inline-block;
+  animation: spin 0.8s linear infinite;
+  flex: none;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.small {
+  font-size: 12px;
+}

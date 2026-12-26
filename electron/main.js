@@ -1,0 +1,371 @@
+'use strict';
+const { app, BrowserWindow, ipcMain, dialog, protocol, net, shell, clipboard, Menu } = require('electron');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { pathToFileURL } = require('url');
+
+const data = require('./data');
+const presets = require('./presets');
+const comfy = require('./comfy');
+
+const DEV_URL = process.env.VITE_DEV_SERVER_URL || '';
+let mainWindow = null;
+const jobs = new Map(); // projectId -> jobId
+
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: 'ccfile',
+    privileges: { standard: true, secure: true, supportFetchAPI: true, bypassCSP: true, stream: true }
+  }
+]);
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
+  });
+}
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1460,
+    height: 920,
+    minWidth: 1180,
+    minHeight: 740,
+    frame: false,
+    show: false,
+    backgroundColor: '#1e1e1e',
+    title: 'CharacterCenter',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false
+    }
+  });
+
+  mainWindow.once('ready-to-show', () => mainWindow.show());
+  mainWindow.on('maximize', () => mainWindow.webContents.send('win:max-state', true));
+  mainWindow.on('unmaximize', () => mainWindow.webContents.send('win:max-state', false));
+  mainWindow.on('closed', () => { mainWindow = null; });
+
+  // F12 打开/关闭开发者工具（开发调试用）
+  mainWindow.webContents.on('before-input-event', (event, input) => {
+    if (input.type === 'keyDown' && input.key === 'F12') {
+      mainWindow.webContents.toggleDevTools();
+      event.preventDefault();
+    }
+  });
+
+  if (DEV_URL) {
+    mainWindow.loadURL(DEV_URL);
+  } else {
+    mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+  }
+}
+
+/* =============================== 协议 =============================== */
+function registerFileProtocol() {
+  protocol.handle('ccfile', async (request) => {
+    try {
+      const u = new URL(request.url);
+      let rel = decodeURIComponent(u.pathname || '').replace(/^\/+/, '');
+      if (u.host && u.host !== 'local') rel = u.host + '/' + rel;
+      const root = path.resolve(data.getDataRoot());
+      const abs = path.resolve(root, rel);
+      if (abs !== root && !abs.startsWith(root + path.sep)) {
+        return new Response('forbidden', { status: 403 });
+      }
+      if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) {
+        return new Response('not found', { status: 404 });
+      }
+      return net.fetch(pathToFileURL(abs).toString());
+    } catch (e) {
+      return new Response('error', { status: 500 });
+    }
+  });
+}
+
+/* =============================== 工具 =============================== */
+function toDataRel(absPath) {
+  return data.toRel(absPath);
+}
+
+function copyDir(src, dst) {
+  fs.mkdirSync(dst, { recursive: true });
+  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+    const s = path.join(src, entry.name);
+    const d = path.join(dst, entry.name);
+    if (entry.isDirectory()) copyDir(s, d);
+    else fs.copyFileSync(s, d);
+  }
+}
+
+const IMAGE_FILTERS = [
+  { name: '参考图 (jpg / png)', extensions: ['jpg', 'jpeg', 'png'] },
+  { name: '所有文件', extensions: ['*'] }
+];
+
+/* =============================== IPC =============================== */
+function registerIpc() {
+  /* ---- 窗口控制 ---- */
+  ipcMain.on('win:minimize', () => mainWindow && mainWindow.minimize());
+  ipcMain.on('win:toggle-max', () => {
+    if (!mainWindow) return;
+    if (mainWindow.isMaximized()) mainWindow.unmaximize();
+    else mainWindow.maximize();
+  });
+  ipcMain.on('win:close', () => mainWindow && mainWindow.close());
+
+  /* ---- 应用信息 ---- */
+  ipcMain.handle('app:info', () => ({
+    dataRoot: data.getDataRoot(),
+    predefinedDir: presets.predefinedDir(),
+    version: app.getVersion(),
+    electron: process.versions.electron,
+    isDev: !!DEV_URL
+  }));
+  ipcMain.handle('app:openExternal', async (_e, url) => {
+    if (/^https?:\/\//i.test(String(url))) await shell.openExternal(url);
+    return true;
+  });
+  ipcMain.handle('app:showItem', (_e, rel) => {
+    const abs = data.toAbs(rel);
+    if (fs.existsSync(abs)) shell.showItemInFolder(abs);
+    return true;
+  });
+  ipcMain.handle('app:openPath', async (_e, rel) => {
+    const abs = data.toAbs(rel);
+    if (!fs.existsSync(abs)) return '目录不存在';
+    return shell.openPath(abs);
+  });
+  ipcMain.handle('app:copyText', (_e, text) => {
+    clipboard.writeText(String(text || ''));
+    return true;
+  });
+
+  /* ---- 设置 ---- */
+  ipcMain.handle('settings:get', () => data.readSettings());
+  ipcMain.handle('settings:save', (_e, patch) => data.writeSettings(patch));
+
+  /* ---- ComfyUI ---- */
+  ipcMain.handle('comfy:test', async (_e, cfg) => {
+    try {
+      const r = await comfy.testConnection(cfg);
+      return { ok: true, ...r };
+    } catch (e) {
+      return { ok: false, message: e.message };
+    }
+  });
+  ipcMain.handle('comfy:models', async (_e, cfg) => {
+    try {
+      const m = await comfy.getModels(cfg);
+      return { ok: true, ...m };
+    } catch (e) {
+      return { ok: false, message: e.message };
+    }
+  });
+
+  /* ---- 工程 ---- */
+  ipcMain.handle('projects:list', () => data.listProjects());
+
+  ipcMain.handle('projects:create', (_e, payload) => {
+    try {
+      const project = data.createProject(payload || {});
+      return { ok: true, project };
+    } catch (e) {
+      return { ok: false, message: e.message };
+    }
+  });
+
+  ipcMain.handle('projects:open', (_e, id) => {
+    try {
+      const project = data.readProject(id);
+      return { ok: true, project, history: data.listHistory(id) };
+    } catch (e) {
+      return { ok: false, message: e.message };
+    }
+  });
+
+  ipcMain.handle('projects:save', (_e, project) => {
+    try {
+      const saved = data.writeProject(project);
+      return { ok: true, project: saved };
+    } catch (e) {
+      return { ok: false, message: e.message };
+    }
+  });
+
+  ipcMain.handle('projects:import', async () => {
+    const r = await dialog.showOpenDialog(mainWindow, {
+      title: '打开角色工程（选择工程文件夹）',
+      properties: ['openDirectory']
+    });
+    if (r.canceled || !r.filePaths.length) return { ok: false, canceled: true };
+    try {
+      const src = r.filePaths[0];
+      const pf = path.join(src, 'project.json');
+      if (!fs.existsSync(pf)) return { ok: false, message: '该文件夹不是有效的 CharacterCenter 工程（缺少 project.json）' };
+      const raw = JSON.parse(fs.readFileSync(pf, 'utf8'));
+      const id = String(raw.工程ID || path.basename(src));
+      const dst = data.projectDir(id);
+      if (path.resolve(src) !== path.resolve(dst)) {
+        if (!fs.existsSync(dst)) copyDir(src, dst);
+      }
+      const project = data.readProject(id);
+      return { ok: true, project, history: data.listHistory(id) };
+    } catch (e) {
+      return { ok: false, message: '打开工程失败：' + e.message };
+    }
+  });
+
+  /* ---- 预设 ---- */
+  ipcMain.handle('presets:get', () => presets.getAllPresets());
+
+  ipcMain.handle('presets:add', async (_e, { type, categoryKey }) => {
+    const r = await dialog.showOpenDialog(mainWindow, {
+      title: '选择预设参考图',
+      properties: ['openFile'],
+      filters: IMAGE_FILTERS
+    });
+    if (r.canceled || !r.filePaths.length) return { ok: false, canceled: true };
+    try {
+      const entry = presets.addPreset({ type, categoryKey, srcPath: r.filePaths[0] });
+      return { ok: true, entry };
+    } catch (e) {
+      return { ok: false, message: e.message };
+    }
+  });
+
+  ipcMain.handle('presets:update', (_e, payload) => {
+    try {
+      const entry = presets.updatePreset(payload || {});
+      return { ok: true, entry };
+    } catch (e) {
+      return { ok: false, message: e.message };
+    }
+  });
+
+  ipcMain.handle('presets:remove', (_e, payload) => {
+    try {
+      presets.removePreset(payload || {});
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, message: e.message };
+    }
+  });
+
+  ipcMain.handle('presets:openFolder', () => shell.openPath(presets.predefinedDir()));
+
+  ipcMain.handle('presets:uploads', (_e, { projectId, categoryKey }) => {
+    return data.listUploads(projectId, categoryKey).map((u) => ({
+      ...u,
+      rel: `projects/${projectId}/${u.文件}`
+    }));
+  });
+
+  ipcMain.handle('presets:pickUpload', async (_e, { projectId, categoryKey }) => {
+    const r = await dialog.showOpenDialog(mainWindow, {
+      title: '选择要上传的参考图（jpg / png）',
+      properties: ['openFile'],
+      filters: IMAGE_FILTERS
+    });
+    if (r.canceled || !r.filePaths.length) return { ok: false, canceled: true };
+    try {
+      const file = data.saveUpload(projectId, categoryKey, r.filePaths[0]);
+      return { ok: true, file, rel: `projects/${projectId}/${file}` };
+    } catch (e) {
+      return { ok: false, message: e.message };
+    }
+  });
+
+  /* ---- 历史 ---- */
+  ipcMain.handle('history:list', (_e, projectId) => data.listHistory(projectId));
+
+  ipcMain.handle('history:exportImage', async (_e, { projectId, rel, name }) => {
+    try {
+      const abs = data.toAbs(rel);
+      if (!rel || !fs.existsSync(abs)) return { ok: false, message: '文件不存在' };
+      const r = await dialog.showSaveDialog(mainWindow, {
+        title: '导出图片',
+        defaultPath: path.join(app.getPath('pictures'), name || path.basename(abs)),
+        filters: [{ name: 'PNG 图片', extensions: ['png'] }]
+      });
+      if (r.canceled || !r.filePath) return { ok: false, canceled: true };
+      fs.copyFileSync(abs, r.filePath);
+      return { ok: true, path: r.filePath };
+    } catch (e) {
+      return { ok: false, message: e.message };
+    }
+  });
+
+  ipcMain.handle('history:exportJson', async (_e, { projectId, rel, name }) => {
+    try {
+      const abs = data.toAbs(rel);
+      if (!fs.existsSync(abs)) return { ok: false, message: '文件不存在' };
+      const r = await dialog.showSaveDialog(mainWindow, {
+        title: '导出参数信息',
+        defaultPath: path.join(app.getPath('documents'), name || path.basename(abs)),
+        filters: [{ name: 'JSON 文件', extensions: ['json'] }]
+      });
+      if (r.canceled || !r.filePath) return { ok: false, canceled: true };
+      fs.copyFileSync(abs, r.filePath);
+      return { ok: true, path: r.filePath };
+    } catch (e) {
+      return { ok: false, message: e.message };
+    }
+  });
+
+  /* ---- 生成 ---- */
+  ipcMain.handle('generate:start', async (_e, projectId) => {
+    const pid = String(projectId);
+    if (jobs.has(pid)) return { ok: false, message: '当前工程正在生成中，请等待完成' };
+    const jobId = crypto.randomUUID();
+    jobs.set(pid, jobId);
+    const send = (payload) => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('cc:job', { jobId, projectId: pid, ...payload });
+      }
+    };
+    (async () => {
+      try {
+        const project = data.readProject(pid);
+        const settings = data.readSettings();
+        const { record } = await comfy.generate({
+          project,
+          settings,
+          onUpdate: ({ phase, percent }) => send({ type: 'progress', phase, percent })
+        });
+        send({ type: 'done', record });
+      } catch (e) {
+        send({ type: 'error', message: e && e.message ? e.message : String(e) });
+      } finally {
+        jobs.delete(pid);
+      }
+    })();
+    return { ok: true, jobId };
+  });
+}
+
+/* =============================== 启动 =============================== */
+app.whenReady().then(() => {
+  Menu.setApplicationMenu(null);
+  data.init(app);
+  registerFileProtocol();
+  registerIpc();
+  createWindow();
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit();
+});

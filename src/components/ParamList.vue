@@ -1,0 +1,183 @@
+<template>
+  <div class="param-list">
+    <div class="pl-head">
+      <div class="pl-title">角色参数</div>
+      <div class="pl-sub muted">点击「修改」配置对应外观，确认后自动保存</div>
+    </div>
+
+    <button
+      v-for="key in keys"
+      :key="key"
+      class="p-row"
+      @click="startEdit(key)"
+    >
+      <div class="p-thumb" :class="{ empty: !thumbOf(key) }">
+        <img v-if="thumbOf(key) && !broken[thumbKey(key)]" :src="thumbOf(key)" :alt="key" @error="onErr(thumbKey(key))" />
+        <span v-else class="glyph">{{ glyph(key) }}</span>
+      </div>
+      <div class="p-info">
+        <div class="p-title">
+          <span>{{ CATS[key].zh }}</span>
+          <span v-if="hasRefine(key)" class="tag mini">微调</span>
+        </div>
+        <div class="p-value ellipsis">{{ valueText(state.project, state.presets, key) }}</div>
+      </div>
+      <span class="modify">修改</span>
+    </button>
+  </div>
+</template>
+
+<script setup>
+import { computed, reactive } from 'vue';
+import { state, startEdit } from '../store';
+import { CATS, visibleKeys, valueText, imageValue, findPreset } from '../lib/params';
+
+const cc = window.cc;
+const broken = reactive({});
+
+const keys = computed(() => (state.project ? visibleKeys(state.project) : []));
+
+function thumbKey(key) {
+  const v = imageValue(state.project, key);
+  return key + ':' + v.类型 + ':' + v.项;
+}
+
+function thumbOf(key) {
+  if (!state.project) return '';
+  const c = CATS[key];
+  if (!c || c.kind !== 'image') return '';
+  const v = imageValue(state.project, key);
+  if (v.类型 === '预设') {
+    const p = findPreset(state.presets, state.project.角色类型, key, v.项);
+    return p ? cc.fileUrl(p.rel) : '';
+  }
+  if (v.类型 === '上传' && v.项) {
+    return cc.fileUrl(`projects/${state.project.工程ID}/${v.项}`);
+  }
+  return '';
+}
+
+function onErr(k) {
+  broken[k] = true;
+}
+
+function glyph(key) {
+  const c = CATS[key];
+  if (c.kind === 'image') {
+    const v = imageValue(state.project, key);
+    if (v.类型 === '上传') return '?';
+    return '无';
+  }
+  return c.zh.slice(0, 1);
+}
+
+function hasRefine(key) {
+  const c = CATS[key];
+  if (!c || c.kind !== 'image') return false;
+  return !!imageValue(state.project, key).微调.trim();
+}
+</script>
+
+<style scoped>
+.param-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pl-head {
+  padding: 2px 2px 8px;
+}
+.pl-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  color: var(--text-3);
+  text-transform: uppercase;
+}
+.pl-sub {
+  font-size: 11.5px;
+  margin-top: 3px;
+}
+.p-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid #2b2b2b;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.1s, border-color 0.1s;
+}
+.p-row:hover {
+  background: var(--bg-hover);
+  border-color: #3c3c3c;
+}
+.p-thumb {
+  width: 42px;
+  height: 42px;
+  border-radius: 2px;
+  overflow: hidden;
+  flex: none;
+  background: #181818;
+  border: 1px solid #303030;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.p-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.p-thumb.empty {
+  background: #1c1c1c;
+  border-style: dashed;
+  border-color: #3a3a3a;
+}
+.glyph {
+  font-size: 13px;
+  color: #6e6e6e;
+}
+.p-info {
+  flex: 1;
+  min-width: 0;
+}
+.p-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #e0e0e0;
+  margin-bottom: 2px;
+}
+.tag.mini {
+  height: 16px;
+  padding: 0 4px;
+  font-size: 10px;
+  color: #e2c08d;
+  background: rgba(204, 167, 0, 0.16);
+}
+.p-value {
+  font-size: 12px;
+  color: var(--text-3);
+}
+.modify {
+  flex: none;
+  font-size: 12px;
+  color: var(--link);
+  padding: 3px 7px;
+  border-radius: 2px;
+  border: 1px solid transparent;
+  transition: background 0.1s, color 0.1s;
+}
+.p-row:hover .modify {
+  background: var(--accent-deep);
+  color: #fff;
+}
+</style>

@@ -1,0 +1,152 @@
+{
+  "order": [
+    "headwear",
+    "hairstyle",
+    "gender",
+    "age",
+    "face",
+    "outfitType",
+    "top",
+    "bottom",
+    "skirt",
+    "legs",
+    "legsWear",
+    "shoes",
+    "pose"
+  ],
+  "categories": {
+    "headwear": {
+      "zh": "头饰",
+      "kind": "image",
+      "dir": "头饰",
+      "preset": "headwear",
+      "allowNone": true,
+      "noneLabel": "无",
+      "noneTags": "no headwear",
+      "hint": "帽子、发饰等头部装饰"
+    },
+    "hairstyle": {
+      "zh": "发型",
+      "kind": "image",
+      "dir": "发型",
+      "preset": "hairstyle",
+      "allowNone": true,
+      "noneLabel": "不指定",
+      "noneTags": "",
+      "hint": "头发的长度、造型与发色"
+    },
+    "gender": {
+      "zh": "性别",
+      "kind": "select",
+      "options": [
+        { "value": "女", "tags": "1girl, female, woman" },
+        { "value": "男", "tags": "1boy, male, man" }
+      ],
+      "hint": "角色的性别"
+    },
+    "age": {
+      "zh": "年龄",
+      "kind": "select",
+      "options": [
+        { "value": "幼年", "tags": "child, kid, elementary school student" },
+        { "value": "少年", "tags": "teenager, teen, adolescent" },
+        { "value": "青年", "tags": "young adult, in her early twenties" },
+        { "value": "中年", "tags": "middle-aged, in her forties" },
+        { "value": "老年", "tags": "elderly, old person, silver hair" }
+      ],
+      "hint": "角色的年龄段"
+    },
+    "face": {
+      "zh": "脸",
+      "kind": "image",
+      "dir": "脸",
+      "preset": "face",
+      "allowNone": true,
+      "noneLabel": "不指定",
+      "noneTags": "",
+      "hint": "脸型与五官特征"
+    },
+    "outfitType": {
+      "zh": "服装类型",
+      "kind": "mode",
+      "options": [
+        { "value": "上下服装", "tags": "" },
+        { "value": "连体服装", "tags": "" }
+      ],
+      "hint": "上下服装 = 上衣 + 下衣；连体服装 = 裙子"
+    },
+    "top": {
+      "zh": "上身服装",
+      "kind": "image",
+      "dir": "上装",
+      "preset": "top",
+      "allowNone": true,
+      "noneLabel": "不指定",
+      "noneTags": "",
+      "dependsOn": { "key": "outfitType", "value": "上下服装" },
+      "hint": "上衣、外套"
+    },
+    "bottom": {
+      "zh": "下身服装",
+      "kind": "image",
+      "dir": "下装",
+      "preset": "bottom",
+      "allowNone": true,
+      "noneLabel": "不指定",
+      "noneTags": "",
+      "dependsOn": { "key": "outfitType", "value": "上下服装" },
+      "hint": "裤子、下装"
+    },
+    "skirt": {
+      "zh": "裙子",
+      "kind": "image",
+      "dir": "裙子",
+      "preset": "skirt",
+      "allowNone": true,
+      "noneLabel": "不指定",
+      "noneTags": "",
+      "dependsOn": { "key": "outfitType", "value": "连体服装" },
+      "hint": "连衣裙、礼服裙等连体服装"
+    },
+    "legs": {
+      "zh": "腿部",
+      "kind": "mode",
+      "options": [
+        { "value": "有腿部可视", "tags": "" },
+        { "value": "无腿部可视", "tags": "legs covered, long clothing covering legs" }
+      ],
+      "hint": "有腿部可视时可再指定腿部穿着；无腿部可视时由服装遮挡"
+    },
+    "legsWear": {
+      "zh": "腿部穿着",
+      "kind": "image",
+      "dir": "腿部",
+      "preset": "legsWear",
+      "allowNone": true,
+      "noneLabel": "无（裸腿）",
+      "noneTags": "bare legs",
+      "dependsOn": { "key": "legs", "value": "有腿部可视" },
+      "hint": "丝袜、长袜等腿部穿着"
+    },
+    "shoes": {
+      "zh": "鞋子",
+      "kind": "image",
+      "dir": "鞋子",
+      "preset": "shoes",
+      "allowNone": true,
+      "noneLabel": "不指定",
+      "noneTags": "",
+      "hint": "鞋子的款式与颜色"
+    },
+    "pose": {
+      "zh": "动作",
+      "kind": "image",
+      "dir": "动作",
+      "preset": "pose",
+      "allowNone": true,
+      "noneLabel": "不指定",
+      "noneTags": "standing, full body, looking at viewer",
+      "hint": "姿势参考图（会作为 OpenPose 控制输入到工作流）"
+    }
+  }
+}

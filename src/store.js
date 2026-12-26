@@ -1,0 +1,382 @@
+import { reactive, computed } from 'vue';
+import { CATS, ORDER, imageValue } from './lib/params';
+
+const cc = window.cc;
+
+export const state = reactive({
+  view: 'welcome',
+  prevView: 'welcome',
+  info: { dataRoot: '', predefinedDir: '', version: '' },
+  settings: null,
+  presets: { person: { type: 'person', categories: {} }, cg: { type: 'cg', categories: {} } },
+  recent: [],
+  project: null,
+  snapshot: '',
+  history: [],
+  uploads: {},
+  activeParam: null,
+  generating: false,
+  job: { phase: '', percent: 0 },
+  genError: '',
+  toast: { text: '', kind: 'info', visible: false },
+  modal: null,
+  historyFocus: null,
+  booted: false
+});
+
+const MAIN_VIEWS = ['welcome', 'new', 'project', 'history'];
+
+export const dirty = computed(() => {
+  if (!state.project) return false;
+  return JSON.stringify(state.project) !== state.snapshot;
+});
+
+/** 当前预览图（dataRoot 相对路径） */
+export const previewRel = computed(() => {
+  if (!state.project) return '';
+  if (state.project.预览图) return state.project.预览图;
+  const latest = state.history.find((h) => h.图片);
+  return latest ? latest.图片 : '';
+});
+
+/* =============================== 通知 / 弹窗 =============================== */
+let toastTimer = null;
+export function notify(text, kind = 'info') {
+  state.toast.text = text;
+  state.toast.kind = kind;
+  state.toast.visible = true;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    state.toast.visible = false;
+  }, 3000);
+}
+
+export function dialog(opts) {
+  return new Promise((resolve) => {
+    state.modal = {
+      title: '',
+      text: '',
+      okText: '确定',
+      cancelText: '取消',
+      altText: '',
+      danger: false,
+      ...opts,
+      resolve
+    };
+  });
+}
+
+export function closeModal(result) {
+  const m = state.modal;
+  state.modal = null;
+  if (m && m.resolve) m.resolve(result);
+}
+
+/* =============================== 导航 =============================== */
+export function go(view) {
+  if (!MAIN_VIEWS.includes(view)) {
+    if (MAIN_VIEWS.includes(state.view)) state.prevView = state.view;
+  } else {
+    state.prevView = view;
+  }
+  state.view = view;
+}
+
+export function back() {
+  state.view = state.prevView || 'welcome';
+}
+
+/* =============================== 启动 =============================== */
+let eventsBound = false;
+
+export async function bootstrap() {
+  if (state.booted) return;
+  state.info = await cc.app.info();
+  state.settings = await cc.settings.get();
+  state.presets = await cc.presets.getAll();
+  state.recent = await cc.projects.list();
+  if (!eventsBound) {
+    eventsBound = true;
+    cc.generate.onEvent(onJobEvent);
+  }
+  state.booted = true;
+}
+
+export async function refreshRecent() {
+  state.recent = await cc.projects.list();
+}
+
+export async function refreshPresets() {
+  state.presets = await cc.presets.getAll();
+}
+
+export async function refreshHistory() {
+  if (!state.project) return;
+  state.history = await cc.history.list(state.project.工程ID);
+}
+
+/* =============================== 工程 =============================== */
+export async function createProject(name, type) {
+  const r = await cc.projects.create({ name, type });
+  if (!r.ok) {
+    notify(r.message || '创建工程失败', 'error');
+    return false;
+  }
+  state.project = r.project;
+  state.snapshot = JSON.stringify(r.project);
+  state.history = [];
+  state.uploads = {};
+  state.activeParam = null;
+  state.generating = false;
+  state.genError = '';
+  state.job = { phase: '', percent: 0 };
+  state.view = 'project';
+  notify('工程创建成功', 'success');
+  return true;
+}
+
+export async function openProject(id) {
+  const r = await cc.projects.open(id);
+  if (!r.ok) {
+    notify(r.message || '打开工程失败', 'error');
+    return false;
+  }
+  state.project = r.project;
+  state.snapshot = JSON.stringify(r.project);
+  state.history = r.history || [];
+  state.uploads = {};
+  state.activeParam = null;
+  state.generating = false;
+  state.genError = '';
+  state.job = { phase: '', percent: 0 };
+  state.view = 'project';
+  return true;
+}
+
+export async function importProject() {
+  const r = await cc.projects.importFolder();
+  if (r.canceled) return;
+  if (!r.ok) {
+    notify(r.message || '打开工程失败', 'error');
+    return;
+  }
+  state.project = r.project;
+  state.snapshot = JSON.stringify(r.project);
+  state.history = r.history || [];
+  state.uploads = {};
+  state.activeParam = null;
+  state.view = 'project';
+  notify('已打开工程「' + r.project.角色名 + '」', 'success');
+}
+
+export async function saveProject(silent = false) {
+  if (!state.project) return false;
+  const r = await cc.projects.save(state.project);
+  if (r.ok) {
+    state.project = r.project;
+    state.snapshot = JSON.stringify(r.project);
+    if (!silent) notify('保存成功', 'success');
+    return true;
+  }
+  notify('保存失败：' + (r.message || '未知错误'), 'error');
+  return false;
+}
+
+export async function closeProject() {
+  if (!state.project) return true;
+  if (dirty.value) {
+    const r = await dialog({
+      title: '未保存的修改',
+      text: '当前工程有尚未保存的修改，关闭前是否保存？',
+      okText: '保存并关闭',
+      altText: '不保存，直接关闭',
+      cancelText: '取消'
+    });
+    if (r === false) return false;
+    if (r === true) {
+      const ok = await saveProject(true);
+      if (!ok) return false;
+    }
+  }
+  state.project = null;
+  state.snapshot = '';
+  state.history = [];
+  state.uploads = {};
+  state.activeParam = null;
+  state.generating = false;
+  state.genError = '';
+  state.view = 'welcome';
+  await refreshRecent();
+  return true;
+}
+
+/* =============================== 参数编辑 =============================== */
+export async function startEdit(key) {
+  state.activeParam = key;
+  await loadUploads(key);
+}
+
+export function cancelEdit() {
+  state.activeParam = null;
+}
+
+export async function loadUploads(key) {
+  if (!state.project) return [];
+  const list = await cc.presets.uploads(state.project.工程ID, key);
+  state.uploads[key] = list;
+  return list;
+}
+
+export async function pickUpload(key) {
+  if (!state.project) return null;
+  const r = await cc.presets.pickUpload(state.project.工程ID, key);
+  if (r.ok) {
+    await loadUploads(key);
+    notify('参考图已上传并重命名保存', 'success');
+    return r.file;
+  }
+  if (!r.canceled) notify(r.message || '上传失败', 'error');
+  return null;
+}
+
+/** 确认单项参数（写入工程并自动保存） */
+export async function confirmParam(key, value) {
+  if (!state.project) return;
+  const c = CATS[key];
+  if (c.kind === 'image') {
+    state.project[key] = { 类型: value.类型 || '无', 项: value.项 || '', 微调: value.微调 || '' };
+  } else if (c.kind === 'mode') {
+    state.project[key] = { 类型: '选项', 项: value };
+  } else {
+    state.project[key] = value;
+  }
+  state.activeParam = null;
+  await saveProject(true);
+}
+
+/** 无需进入配置页的快捷修改（选项类参数） */
+export async function setQuickValue(key, value) {
+  if (!state.project) return;
+  const c = CATS[key];
+  if (c.kind === 'mode') state.project[key] = { 类型: '选项', 项: value };
+  else state.project[key] = value;
+  await saveProject(true);
+}
+
+/* =============================== 生成 =============================== */
+export async function generate() {
+  if (!state.project || state.generating) return;
+  if (!state.settings) return;
+  if (dirty.value) {
+    const ok = await saveProject(true);
+    if (!ok) return;
+  }
+  state.generating = true;
+  state.genError = '';
+  state.job = { phase: '准备中…', percent: 0 };
+  const r = await cc.generate.start(state.project.工程ID);
+  if (!r.ok) {
+    state.generating = false;
+    state.genError = r.message || '无法开始生成';
+    notify('生成失败：' + state.genError, 'error');
+  }
+}
+
+async function onJobEvent(ev) {
+  if (!state.project || ev.projectId !== state.project.工程ID) return;
+  if (ev.type === 'progress') {
+    state.job = { phase: ev.phase, percent: ev.percent };
+  } else if (ev.type === 'done') {
+    state.job = { phase: '生成完成', percent: 100 };
+    state.generating = false;
+    state.genError = '';
+    // 重新读取工程与历史，保持与磁盘一致
+    const r = await cc.projects.open(state.project.工程ID);
+    if (r.ok) {
+      state.project = r.project;
+      state.snapshot = JSON.stringify(r.project);
+      state.history = r.history || [];
+    }
+    notify('生成成功，已保存到 history', 'success');
+  } else if (ev.type === 'error') {
+    state.generating = false;
+    state.genError = ev.message || '生成失败';
+    state.job = { phase: '', percent: 0 };
+    notify('生成失败', 'error');
+  }
+}
+
+/* =============================== 历史导出 =============================== */
+export async function exportHistoryImage(item) {
+  const name = `${state.project.角色名}_${item.id}.png`;
+  const r = await cc.history.exportImage({ rel: item.图片, name });
+  if (r.ok) notify('已导出图片：' + r.path, 'success');
+  else if (!r.canceled) notify('导出失败：' + (r.message || ''), 'error');
+}
+
+export async function exportHistoryJson(item) {
+  const name = `${state.project.角色名}_${item.id}.json`;
+  const r = await cc.history.exportJson({ rel: item.文件, name });
+  if (r.ok) notify('已导出参数信息：' + r.path, 'success');
+  else if (!r.canceled) notify('导出失败：' + (r.message || ''), 'error');
+}
+
+export async function exportCurrentImage() {
+  const rel = previewRel.value;
+  if (!rel) return;
+  const stem = rel.split('/').pop();
+  const r = await cc.history.exportImage({ rel, name: `${state.project.角色名}_${stem}` });
+  if (r.ok) notify('已导出图片：' + r.path, 'success');
+  else if (!r.canceled) notify('导出失败：' + (r.message || ''), 'error');
+}
+
+/* =============================== 设置 =============================== */
+export async function saveSettings(patch) {
+  try {
+    state.settings = await cc.settings.save(patch);
+    notify('设置已保存', 'success');
+    return true;
+  } catch (e) {
+    notify('设置保存失败：' + e.message, 'error');
+    return false;
+  }
+}
+
+/* =============================== 预设管理 =============================== */
+export async function addPreset(type, categoryKey) {
+  const r = await cc.presets.add(type, categoryKey);
+  if (r.ok) {
+    await refreshPresets();
+    notify('预设参考图已添加', 'success');
+  } else if (!r.canceled) notify(r.message || '添加失败', 'error');
+}
+
+export async function updatePreset(payload) {
+  const r = await cc.presets.update(payload);
+  if (r.ok) {
+    await refreshPresets();
+    notify('预设已更新', 'success');
+    return true;
+  }
+  notify(r.message || '更新失败', 'error');
+  return false;
+}
+
+export async function removePreset(payload) {
+  const r = await cc.presets.remove(payload);
+  if (r.ok) {
+    await refreshPresets();
+    notify('预设已删除', 'success');
+    return true;
+  }
+  notify(r.message || '删除失败', 'error');
+  return false;
+}
+
+/* =============================== 小工具 =============================== */
+export function paramDraft(key) {
+  if (!state.project) return { 类型: '无', 项: '', 微调: '' };
+  return imageValue(state.project, key);
+}
+
+export { CATS, ORDER };
