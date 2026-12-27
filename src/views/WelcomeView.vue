@@ -77,24 +77,6 @@
             <p class="stage-desc">
               选择参考图、调整角色属性与参数，交给本地 ComfyUI 引擎生成角色设定图与三视图。
             </p>
-            <div class="stage-actions">
-              <button class="btn primary s-cta" @click="go('new')">
-                <svg width="15" height="15" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
-                新建第一个角色工程
-              </button>
-              <button class="btn s-ghost" @click="importProject()">
-                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M1.8 4.4c0-.6.5-1.1 1.1-1.1h3l1.3 1.4h5.9c.6 0 1.1.5 1.1 1.1v5.8c0 .6-.5 1.1-1.1 1.1H2.9c-.6 0-1.1-.5-1.1-1.1V4.4z" />
-                </svg>
-                打开角色工程
-              </button>
-            </div>
-            <div class="stage-tags">
-              <span class="stag"><i></i>参考图驱动</span>
-              <span class="stag"><i></i>多参数自由搭配</span>
-              <span class="stag"><i></i>2K · 1K 输出</span>
-              <span class="stag"><i></i>本地 ComfyUI 引擎</span>
-            </div>
           </div>
         </div>
 
@@ -771,77 +753,6 @@ async function openProjectsFolder() {
   font-size: 14.5px;
   line-height: 1.9;
   color: #b3bbc4;
-}
-.stage-actions {
-  margin-top: 34px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-.s-cta {
-  height: 48px;
-  padding: 0 28px;
-  border-radius: 4px;
-  font-size: 15px;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  background: #0078d4;
-  border: 1px solid #0078d4;
-  color: #fff;
-}
-.s-cta:hover {
-  background: #1a8ce8;
-  border-color: #1a8ce8;
-}
-.s-ghost {
-  height: 48px;
-  padding: 0 24px;
-  border-radius: 4px;
-  font-size: 14px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  background: rgba(45, 46, 50, 0.82);
-  border: 1px solid #454548;
-  color: #d9d9d9;
-}
-.s-ghost:hover {
-  background: #37383d;
-  border-color: #56575b;
-  color: #fff;
-}
-.stage-tags {
-  margin-top: 36px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.stag {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 15px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.045);
-  color: #c3ccd5;
-  font-size: 12.5px;
-  letter-spacing: 0.3px;
-  white-space: nowrap;
-  backdrop-filter: blur(2px);
-}
-.stag i {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #4fc1ff;
-  flex: none;
 }
 
 /* 空状态：舞台无边框、铺满整个左侧，页脚浮于背景之上 */
