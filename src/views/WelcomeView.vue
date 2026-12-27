@@ -89,6 +89,12 @@
                 打开角色工程
               </button>
             </div>
+            <div class="stage-tags">
+              <span class="stag"><i></i>参考图驱动</span>
+              <span class="stag"><i></i>多参数自由搭配</span>
+              <span class="stag"><i></i>2K · 1K 输出</span>
+              <span class="stag"><i></i>本地 ComfyUI 引擎</span>
+            </div>
           </div>
         </div>
 
@@ -329,15 +335,14 @@ function open(url) {
 
 /** 空状态背景拼贴：人物剪影卡片（位置 / 尺寸 / 旋转 / 色调 / 模糊 / 变体） */
 const collage = [
-  { l: '3%', t: '7%', w: 150, r: -9, o: 0.55, b: 0, hue: 'blue', v: 0 },
-  { l: '16%', t: '25%', w: 118, r: 5, o: 0.42, b: 1, hue: 'violet', v: 1 },
-  { l: '0%', t: '50%', w: 132, r: 8, o: 0.4, b: 0, hue: 'teal', v: 2 },
-  { l: '19%', t: '67%', w: 108, r: -6, o: 0.34, b: 1, hue: 'amber', v: 3 },
-  { l: '43%', t: '0%', w: 132, r: 3, o: 0.22, b: 2, hue: 'blue', v: 2 },
-  { l: '70%', t: '5%', w: 152, r: 8, o: 0.5, b: 0, hue: 'rose', v: 1 },
-  { l: '83%', t: '27%', w: 126, r: -6, o: 0.42, b: 1, hue: 'blue', v: 0 },
-  { l: '75%', t: '52%', w: 138, r: 5, o: 0.46, b: 0, hue: 'violet', v: 3 },
-  { l: '87%', t: '69%', w: 112, r: -8, o: 0.36, b: 1, hue: 'teal', v: 2 }
+  { l: '-3%', t: '6%', w: 192, r: -9, o: 0.55, b: 0, hue: 'blue', v: 0 },
+  { l: '7%', t: '50%', w: 150, r: 6, o: 0.42, b: 1, hue: 'violet', v: 1 },
+  { l: '1%', t: '74%', w: 126, r: -5, o: 0.34, b: 0, hue: 'teal', v: 2 },
+  { l: '84%', t: '4%', w: 188, r: 8, o: 0.52, b: 0, hue: 'rose', v: 1 },
+  { l: '90%', t: '34%', w: 150, r: -7, o: 0.42, b: 1, hue: 'blue', v: 0 },
+  { l: '80%', t: '66%', w: 176, r: 5, o: 0.46, b: 0, hue: 'violet', v: 3 },
+  { l: '42%', t: '-8%', w: 130, r: 4, o: 0.2, b: 2, hue: 'amber', v: 2 },
+  { l: '56%', t: '82%', w: 118, r: -6, o: 0.16, b: 2, hue: 'teal', v: 1 }
 ];
 function cardStyle(c) {
   return {
@@ -590,11 +595,12 @@ async function openProjectsFolder() {
   min-height: 540px;
   display: flex;
   align-items: center;
+  justify-content: center;
   overflow: hidden;
   isolation: isolate;
   background:
-    radial-gradient(760px 480px at 18% 24%, rgba(0, 120, 212, 0.34), transparent 68%),
-    radial-gradient(620px 420px at 86% 76%, rgba(118, 82, 214, 0.22), transparent 68%),
+    radial-gradient(760px 520px at 22% 24%, rgba(0, 120, 212, 0.36), transparent 68%),
+    radial-gradient(680px 480px at 82% 78%, rgba(118, 82, 214, 0.26), transparent 68%),
     linear-gradient(155deg, #1e2126 0%, #17191c 52%, #121315 100%);
 }
 .stage::after {
@@ -603,7 +609,7 @@ async function openProjectsFolder() {
   inset: 0;
   z-index: 2;
   pointer-events: none;
-  background: linear-gradient(90deg, rgba(16, 17, 19, 0.88) 0%, rgba(16, 17, 19, 0.64) 38%, rgba(16, 17, 19, 0.14) 62%, rgba(16, 17, 19, 0.5) 100%);
+  background: radial-gradient(ellipse 64% 66% at 50% 48%, rgba(14, 15, 17, 0.86) 0%, rgba(14, 15, 17, 0.62) 52%, rgba(14, 15, 17, 0.2) 100%);
 }
 .stage-grid {
   position: absolute;
@@ -649,16 +655,16 @@ async function openProjectsFolder() {
   white-space: nowrap;
 }
 .stage-word.w1 {
-  right: -8px;
-  top: -26px;
-  font-size: 190px;
+  right: -30px;
+  top: -46px;
+  font-size: 250px;
   transform: rotate(-6deg);
-  -webkit-text-stroke-color: rgba(79, 193, 255, 0.12);
+  -webkit-text-stroke-color: rgba(79, 193, 255, 0.13);
 }
 .stage-word.w2 {
-  left: -14px;
-  bottom: -44px;
-  font-size: 210px;
+  left: -30px;
+  bottom: -70px;
+  font-size: 270px;
   transform: rotate(-4deg);
   -webkit-text-stroke-color: rgba(255, 255, 255, 0.09);
 }
@@ -694,33 +700,37 @@ async function openProjectsFolder() {
   position: relative;
   z-index: 3;
   width: 100%;
-  padding: 44px 46px;
-  max-width: 640px;
+  padding: 40px 36px;
+  max-width: 920px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
 }
 .stage-kicker {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 20px;
+  gap: 10px;
+  margin-bottom: 26px;
   color: #4fc1ff;
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.8px;
+  letter-spacing: 1px;
 }
 .sk-bar {
-  width: 10px;
-  height: 10px;
+  width: 11px;
+  height: 11px;
   background: #0078d4;
   flex: none;
 }
 .sk-sep {
   width: 1px;
-  height: 11px;
+  height: 12px;
   background: #4a4b4f;
 }
 .sk-en {
-  font-size: 10px;
-  letter-spacing: 1.5px;
+  font-size: 11px;
+  letter-spacing: 1.8px;
   color: #9aa3ad;
   font-weight: 600;
 }
@@ -728,12 +738,13 @@ async function openProjectsFolder() {
   margin: 0;
   display: flex;
   flex-direction: column;
-  font-size: clamp(46px, 5.6vw, 82px);
-  line-height: 1.08;
+  align-items: center;
+  font-size: clamp(58px, 8.2vw, 124px);
+  line-height: 1.04;
   font-weight: 800;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
   color: #f4f7fa;
-  text-shadow: 0 6px 30px rgba(0, 0, 0, 0.45);
+  text-shadow: 0 8px 38px rgba(0, 0, 0, 0.5);
 }
 .st-line {
   display: block;
@@ -747,35 +758,37 @@ async function openProjectsFolder() {
   filter: drop-shadow(0 8px 26px rgba(0, 120, 212, 0.35));
 }
 .stage-en {
-  margin-top: 16px;
-  font-size: 12px;
+  margin-top: 24px;
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 4.2px;
+  letter-spacing: 6px;
   color: #7f8b97;
+  padding-left: 6px;
 }
 .stage-desc {
-  margin: 14px 0 0;
-  max-width: 440px;
-  font-size: 13px;
-  line-height: 1.85;
-  color: #aeb6bf;
+  margin: 18px 0 0;
+  max-width: 520px;
+  font-size: 14.5px;
+  line-height: 1.9;
+  color: #b3bbc4;
 }
 .stage-actions {
-  margin-top: 28px;
+  margin-top: 34px;
   display: flex;
   align-items: center;
+  justify-content: center;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 12px;
 }
 .s-cta {
-  height: 42px;
-  padding: 0 20px;
+  height: 48px;
+  padding: 0 28px;
   border-radius: 4px;
-  font-size: 13.5px;
+  font-size: 15px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   background: #0078d4;
   border: 1px solid #0078d4;
   color: #fff;
@@ -785,13 +798,13 @@ async function openProjectsFolder() {
   border-color: #1a8ce8;
 }
 .s-ghost {
-  height: 42px;
-  padding: 0 16px;
+  height: 48px;
+  padding: 0 24px;
   border-radius: 4px;
-  font-size: 12.5px;
+  font-size: 14px;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   background: rgba(45, 46, 50, 0.82);
   border: 1px solid #454548;
   color: #d9d9d9;
@@ -800,6 +813,35 @@ async function openProjectsFolder() {
   background: #37383d;
   border-color: #56575b;
   color: #fff;
+}
+.stage-tags {
+  margin-top: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.stag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 15px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.045);
+  color: #c3ccd5;
+  font-size: 12.5px;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  backdrop-filter: blur(2px);
+}
+.stag i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #4fc1ff;
+  flex: none;
 }
 
 /* 空状态：舞台无边框、铺满整个左侧，页脚浮于背景之上 */
