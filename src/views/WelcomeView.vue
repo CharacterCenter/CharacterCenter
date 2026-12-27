@@ -1,5 +1,5 @@
 <template>
-  <div class="welcome scroll">
+  <div class="welcome scroll" :class="{ 'is-empty': !state.recent.length }">
     <div class="layout">
       <!-- ============ 左：工程列表 ============ -->
       <div class="left">
@@ -590,8 +590,6 @@ async function openProjectsFolder() {
   min-height: 540px;
   display: flex;
   align-items: center;
-  border: 1px solid #2f3134;
-  border-radius: 8px;
   overflow: hidden;
   isolation: isolate;
   background:
@@ -802,6 +800,27 @@ async function openProjectsFolder() {
   background: #37383d;
   border-color: #56575b;
   color: #fff;
+}
+
+/* 空状态：舞台无边框、铺满整个左侧，页脚浮于背景之上 */
+.welcome.is-empty {
+  padding-left: 0;
+}
+.welcome.is-empty .left {
+  position: relative;
+  padding: 0;
+}
+.welcome.is-empty .foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  margin: 0;
+  padding: 13px 24px 12px;
+  border-top: none;
+  background: transparent;
+  z-index: 5;
+  pointer-events: none;
 }
 
 .plist {
