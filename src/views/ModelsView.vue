@@ -971,6 +971,223 @@ onMounted(() => detect());
     transform: rotate(360deg);
   }
 }
+/* ============================ 版式放大：全宽左右布局 ============================ */
+.models {
+  padding: 18px 30px 0;
+}
+.m-head {
+  padding-bottom: 16px;
+  gap: 12px;
+}
+.m-title {
+  font-size: 18px;
+}
+.m-head .btn {
+  height: 34px;
+  padding: 0 16px;
+  font-size: 13.5px;
+}
+.m-layout {
+  max-width: none;
+  margin: 0;
+  gap: 34px;
+  padding-top: 22px;
+}
+.m-nav {
+  width: 272px;
+  gap: 20px;
+  padding-right: 24px;
+  padding-bottom: 18px;
+}
+.nav-sec {
+  gap: 4px;
+}
+.nav-lbl {
+  font-size: 12px;
+  padding: 0 12px 6px;
+}
+.nav-item {
+  padding: 12px 12px;
+  gap: 10px;
+  font-size: 14px;
+  border-radius: 0 4px 4px 0;
+}
+.ni-sub {
+  font-size: 12px;
+  margin-top: 2px;
+}
+.ni-pill {
+  font-size: 11.5px;
+  height: 22px;
+  line-height: 20px;
+  padding: 0 7px;
+  border-radius: 3px;
+}
+.nav-status {
+  padding: 14px 12px 4px;
+  gap: 6px;
+  font-size: 12.5px;
+}
+.m-content {
+  padding: 0 14px 44px 0;
+  gap: 16px;
+}
+.panel {
+  padding: 24px 28px;
+  border-radius: 4px;
+}
+.p-head {
+  margin-bottom: 12px;
+  gap: 14px;
+}
+.p-title {
+  font-size: 17px;
+  margin-bottom: 12px;
+}
+.p-state {
+  font-size: 12.5px;
+  padding: 3px 9px;
+  border-radius: 3px;
+}
+.p {
+  font-size: 14px;
+  line-height: 1.95;
+}
+.guide {
+  margin-top: 18px;
+  padding: 18px 22px;
+  border-radius: 4px;
+}
+.guide-t {
+  font-size: 14.5px;
+  margin-bottom: 12px;
+}
+.guide-steps {
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.guide-steps li {
+  gap: 14px;
+}
+.step-n {
+  width: 24px;
+  height: 24px;
+  margin-top: 2px;
+  font-size: 12.5px;
+}
+.step-body {
+  font-size: 14px;
+  line-height: 1.9;
+}
+.guide-note {
+  font-size: 13px;
+  line-height: 1.8;
+  padding-top: 12px;
+}
+.quick-jump {
+  gap: 16px;
+  margin-top: 18px;
+}
+.qj {
+  padding: 16px 18px;
+  border-radius: 4px;
+}
+.qj-t {
+  font-size: 14px;
+  margin-bottom: 5px;
+}
+.qj-d {
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+.list,
+.faq {
+  gap: 14px;
+}
+.mrow {
+  gap: 18px;
+  padding: 20px 24px;
+  border-radius: 4px;
+}
+.m-top {
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.m-name {
+  font-size: 16px;
+}
+.tag {
+  font-size: 12px;
+  padding: 3px 8px;
+}
+.m-file {
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+.m-desc {
+  font-size: 13.5px;
+  line-height: 1.8;
+  margin-bottom: 12px;
+}
+.m-path,
+.m-links {
+  gap: 10px;
+  font-size: 13px;
+  margin-top: 8px;
+}
+.lbl {
+  font-size: 12.5px;
+  min-width: 60px;
+}
+.path {
+  font-size: 13px;
+  padding: 4px 9px;
+  border-radius: 3px;
+}
+.copy {
+  font-size: 12.5px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 3px;
+}
+.link {
+  font-size: 13px;
+  gap: 5px;
+}
+.badge {
+  height: 24px;
+  padding: 0 9px;
+  font-size: 12px;
+  border-radius: 3px;
+  gap: 5px;
+}
+.faq-item {
+  padding: 18px 22px;
+  border-radius: 4px;
+}
+.faq-q {
+  font-size: 15px;
+  margin-bottom: 6px;
+}
+.faq-a {
+  font-size: 13.5px;
+  line-height: 1.9;
+}
+.pager {
+  gap: 14px;
+  margin-top: 6px;
+}
+.pg {
+  padding: 12px 16px;
+  border-radius: 4px;
+}
+.pg-dir {
+  font-size: 12px;
+}
+.pg-name {
+  font-size: 14px;
+}
+
 @media (max-width: 900px) {
   .m-layout {
     flex-direction: column;

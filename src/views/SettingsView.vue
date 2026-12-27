@@ -1484,6 +1484,285 @@ input[type='range'] {
     transform: rotate(360deg);
   }
 }
+/* ============================ 版式放大：全宽左右布局 ============================ */
+.settings {
+  padding: 18px 30px 0;
+}
+.s-head {
+  padding-bottom: 16px;
+  gap: 12px;
+}
+.s-title {
+  font-size: 18px;
+}
+.s-head .btn {
+  height: 34px;
+  padding: 0 16px;
+  font-size: 13.5px;
+}
+.s-layout {
+  max-width: none;
+  margin: 0;
+  gap: 34px;
+  padding-top: 22px;
+}
+.s-nav {
+  width: 272px;
+  gap: 15px;
+  padding-right: 24px;
+  padding-bottom: 12px;
+}
+.nav-sec {
+  gap: 4px;
+}
+.nav-lbl {
+  font-size: 12px;
+  padding: 0 12px 6px;
+}
+.nav-tag {
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 3px;
+}
+.nav-item {
+  padding: 10px 12px;
+  gap: 10px;
+  font-size: 14px;
+  border-radius: 0 4px 4px 0;
+}
+.ni-sub {
+  font-size: 12px;
+  margin-top: 1px;
+}
+.ni-pill {
+  font-size: 11.5px;
+  height: 22px;
+  line-height: 20px;
+  padding: 0 7px;
+  border-radius: 3px;
+}
+.nav-status {
+  padding: 12px 12px 2px;
+  gap: 5px;
+  font-size: 12.5px;
+}
+.s-content {
+  padding: 0 14px 44px 0;
+  gap: 18px;
+}
+.panel {
+  padding: 24px 28px;
+  border-radius: 4px;
+}
+.p-head {
+  margin-bottom: 12px;
+  gap: 14px;
+}
+.p-title {
+  font-size: 17px;
+  margin-bottom: 12px;
+}
+.p {
+  font-size: 14px;
+  line-height: 1.95;
+}
+.p-note {
+  margin-top: 16px;
+  padding-top: 12px;
+  font-size: 13px;
+  line-height: 1.8;
+}
+.p-state {
+  font-size: 12.5px;
+  padding: 3px 9px;
+  border-radius: 3px;
+}
+.guide-steps {
+  gap: 15px;
+  margin-bottom: 6px;
+}
+.guide-steps li {
+  gap: 14px;
+}
+.step-n {
+  width: 24px;
+  height: 24px;
+  margin-top: 2px;
+  font-size: 12.5px;
+}
+.step-body {
+  font-size: 14px;
+  line-height: 1.9;
+}
+.quick-jump {
+  gap: 16px;
+}
+.qj {
+  padding: 16px 18px;
+  border-radius: 4px;
+}
+.qj-t {
+  font-size: 14px;
+  margin-bottom: 5px;
+}
+.qj-d {
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+.grid2 {
+  gap: 22px;
+}
+.grid3 {
+  gap: 22px;
+  margin-bottom: 22px;
+}
+.field {
+  gap: 8px;
+}
+.field > label {
+  font-size: 13.5px;
+}
+.field .hint,
+.hint {
+  font-size: 13px;
+  margin-top: 8px;
+}
+.input {
+  height: 38px;
+  font-size: 14px;
+  padding: 7px 12px;
+  border-radius: 4px;
+}
+select.input {
+  padding-right: 32px;
+}
+.textarea {
+  font-size: 14px;
+  padding: 10px 12px;
+  line-height: 1.65;
+  border-radius: 4px;
+}
+.test-row {
+  margin-top: 20px;
+  gap: 14px;
+}
+.test-result {
+  font-size: 14px;
+}
+.cap {
+  margin-top: 18px;
+  padding-top: 14px;
+}
+.cap-row {
+  margin-bottom: 8px;
+}
+.cap-lbl {
+  font-size: 13px;
+}
+.cap-item {
+  height: 26px;
+  padding: 0 9px;
+  font-size: 12.5px;
+  border-radius: 3px;
+}
+.readonly-box {
+  height: 38px;
+  padding: 0 12px;
+  font-size: 13.5px;
+  border-radius: 3px;
+}
+.repo-status {
+  margin-top: 18px;
+  padding-top: 16px;
+  gap: 8px;
+}
+.rs-row {
+  font-size: 13.5px;
+}
+.rs-k {
+  width: 96px;
+}
+.rs-empty {
+  padding: 12px 16px;
+  font-size: 13.5px;
+  border-radius: 3px;
+}
+.scheme-list {
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.scheme {
+  padding: 14px 16px;
+  gap: 12px;
+  border-radius: 4px;
+}
+.scheme-name {
+  font-size: 15px;
+  margin-bottom: 4px;
+}
+.scheme-desc {
+  font-size: 13px;
+  line-height: 1.75;
+}
+.scheme-warn {
+  margin-bottom: 14px;
+  padding: 12px 16px;
+  font-size: 13px;
+  border-radius: 3px;
+}
+.sb-head {
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.sb-title {
+  font-size: 15px;
+}
+.inline-check {
+  font-size: 13.5px;
+  margin-top: 12px;
+  gap: 10px;
+}
+.switch {
+  width: 40px;
+  height: 22px;
+}
+.switch i::after {
+  width: 16px;
+  height: 16px;
+}
+.switch input:checked + i::after {
+  transform: translateX(18px);
+}
+.switch.sm {
+  width: 34px;
+  height: 19px;
+}
+.switch.sm i::after {
+  width: 13px;
+  height: 13px;
+}
+.switch.sm input:checked + i::after {
+  transform: translateX(15px);
+}
+.pager {
+  gap: 14px;
+  margin-top: 6px;
+}
+.pg {
+  padding: 12px 16px;
+  border-radius: 4px;
+}
+.pg-dir {
+  font-size: 12px;
+}
+.pg-name {
+  font-size: 14px;
+}
+.s-foot {
+  padding: 10px 2px 14px;
+  font-size: 13px;
+}
+
 @media (max-width: 900px) {
   .s-layout {
     flex-direction: column;
