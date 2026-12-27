@@ -4,13 +4,13 @@
       <!-- ============ 左：工程列表 ============ -->
       <div class="left">
       <section class="projects">
-        <div class="sec-head">
+        <div class="sec-head" v-if="state.recent.length">
           <span class="sec-bar"></span>
           <div class="sec-title">最近的工程</div>
-          <span class="count-pill" v-if="state.recent.length">{{ state.recent.length }}</span>
+          <span class="count-pill">{{ state.recent.length }}</span>
           <span class="spacer"></span>
-          <span class="muted small" v-if="state.recent.length">封面取自每个工程最新生成的一张角色图</span>
-          <div class="view-toggle" v-if="state.recent.length" role="group" aria-label="切换工程视图">
+          <span class="muted small">封面取自每个工程最新生成的一张角色图</span>
+          <div class="view-toggle" role="group" aria-label="切换工程视图">
             <button class="vt-btn" :class="{ active: mode === 'grid' }" title="阵列视图" @click="mode = 'grid'">
               <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="2" width="5.2" height="5.2" rx="1" /><rect x="8.8" y="2" width="5.2" height="5.2" rx="1" /><rect x="2" y="8.8" width="5.2" height="5.2" rx="1" /><rect x="8.8" y="8.8" width="5.2" height="5.2" rx="1" /></svg>
             </button>
@@ -20,17 +20,76 @@
           </div>
         </div>
 
-        <div v-if="!state.recent.length" class="empty">
-          <div class="empty-icon">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4">
-              <rect x="3" y="4" width="18" height="16" rx="2" />
-              <circle cx="9" cy="10" r="1.7" />
-              <path d="M4 17l5-4 4 3 3-2 4 3" />
-            </svg>
+        <div v-if="!state.recent.length" class="stage">
+          <div class="stage-grid" aria-hidden="true"></div>
+          <div class="stage-glow g1" aria-hidden="true"></div>
+          <div class="stage-glow g2" aria-hidden="true"></div>
+          <div class="stage-word w1" aria-hidden="true">创作</div>
+          <div class="stage-word w2" aria-hidden="true">角色</div>
+
+          <!-- 人物剪影卡片拼贴（集合效果背景） -->
+          <div class="collage" aria-hidden="true">
+            <div v-for="(c, i) in collage" :key="i" class="cc-card" :class="'h-' + c.hue" :style="cardStyle(c)">
+              <svg viewBox="0 0 80 100" class="cc-avatar">
+                <use :href="'#av' + c.v" />
+              </svg>
+            </div>
           </div>
-          <div class="empty-title">还没有角色工程</div>
-          <div class="empty-desc">点击右侧「新建角色工程」，输入角色名并选择类型（真人 / CG）即可开始</div>
-          <button class="btn primary flat-btn" @click="go('new')">新建第一个角色工程</button>
+          <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+            <defs>
+              <g id="av0">
+                <circle cx="40" cy="38" r="14" />
+                <path d="M12 100C13 77 25 63 40 63s27 14 28 37Z" />
+                <path d="M25.5 35.5c-1-14 30-14 29 0-3-7-7-9-14.5-9s-11.5 2-14.5 9Z" />
+              </g>
+              <g id="av1">
+                <circle cx="40" cy="38" r="14" />
+                <path d="M12 100C13 77 25 63 40 63s27 14 28 37Z" />
+                <path d="M25.5 35.5c-1-14 30-14 29 0-3-7-7-9-14.5-9s-11.5 2-14.5 9Z" />
+                <circle cx="40" cy="19" r="7" />
+              </g>
+              <g id="av2">
+                <circle cx="40" cy="40" r="13" />
+                <path d="M12 100C13 78 25 65 40 65s27 13 28 35Z" />
+                <rect x="25" y="13" width="30" height="8" rx="3" />
+                <rect x="18" y="21" width="44" height="4" rx="2" />
+              </g>
+              <g id="av3">
+                <circle cx="40" cy="38" r="13" />
+                <path d="M12 100C13 77 25 64 40 64s27 13 28 36Z" />
+                <path d="M25 38c-2-17 5-24 15-24s17 7 15 24l2 38H50l-1-26c-4-6-14-6-18 0l-1 26H23Z" />
+              </g>
+            </defs>
+          </svg>
+
+          <div class="stage-inner">
+            <div class="stage-kicker">
+              <span class="sk-bar"></span>
+              <span>角色中心</span>
+              <span class="sk-sep"></span>
+              <span class="sk-en">CHARACTER CENTER</span>
+            </div>
+            <h1 class="stage-title">
+              <span class="st-line">开始创作</span>
+              <span class="st-line st-grad">你的角色</span>
+            </h1>
+            <div class="stage-en">START CREATING YOUR CHARACTER</div>
+            <p class="stage-desc">
+              选择参考图、调整角色属性与参数，交给本地 ComfyUI 引擎生成角色设定图与三视图。
+            </p>
+            <div class="stage-actions">
+              <button class="btn primary s-cta" @click="go('new')">
+                <svg width="15" height="15" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+                新建第一个角色工程
+              </button>
+              <button class="btn s-ghost" @click="importProject()">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M1.8 4.4c0-.6.5-1.1 1.1-1.1h3l1.3 1.4h5.9c.6 0 1.1.5 1.1 1.1v5.8c0 .6-.5 1.1-1.1 1.1H2.9c-.6 0-1.1-.5-1.1-1.1V4.4z" />
+                </svg>
+                打开角色工程
+              </button>
+            </div>
+          </div>
         </div>
 
         <div v-else-if="mode === 'grid'" class="grid">
@@ -268,6 +327,29 @@ function open(url) {
   cc.app.openExternal(url);
 }
 
+/** 空状态背景拼贴：人物剪影卡片（位置 / 尺寸 / 旋转 / 色调 / 模糊 / 变体） */
+const collage = [
+  { l: '3%', t: '7%', w: 150, r: -9, o: 0.55, b: 0, hue: 'blue', v: 0 },
+  { l: '16%', t: '25%', w: 118, r: 5, o: 0.42, b: 1, hue: 'violet', v: 1 },
+  { l: '0%', t: '50%', w: 132, r: 8, o: 0.4, b: 0, hue: 'teal', v: 2 },
+  { l: '19%', t: '67%', w: 108, r: -6, o: 0.34, b: 1, hue: 'amber', v: 3 },
+  { l: '43%', t: '0%', w: 132, r: 3, o: 0.22, b: 2, hue: 'blue', v: 2 },
+  { l: '70%', t: '5%', w: 152, r: 8, o: 0.5, b: 0, hue: 'rose', v: 1 },
+  { l: '83%', t: '27%', w: 126, r: -6, o: 0.42, b: 1, hue: 'blue', v: 0 },
+  { l: '75%', t: '52%', w: 138, r: 5, o: 0.46, b: 0, hue: 'violet', v: 3 },
+  { l: '87%', t: '69%', w: 112, r: -8, o: 0.36, b: 1, hue: 'teal', v: 2 }
+];
+function cardStyle(c) {
+  return {
+    left: c.l,
+    top: c.t,
+    width: c.w + 'px',
+    opacity: c.o,
+    filter: c.b ? `blur(${c.b}px)` : 'none',
+    transform: `rotate(${c.r}deg)`
+  };
+}
+
 async function openProjectsFolder() {
   const err = await cc.app.openPath('projects');
   if (err) notify('无法打开工程文件夹：' + err, 'error');
@@ -302,6 +384,8 @@ async function openProjectsFolder() {
 .projects {
   flex: 1 1 auto;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 .side {
   position: sticky;
@@ -314,6 +398,7 @@ async function openProjectsFolder() {
   flex-direction: column;
   background: #232426;
   border-left: 1px solid #343537;
+  overflow-y: auto;
 }
 
 /* ============================ 左：工程列表 ============================ */
@@ -498,50 +583,225 @@ async function openProjectsFolder() {
   color: #ff9a9a;
 }
 
-.empty {
-  border: 1px dashed #3c3d40;
-  border-radius: 6px;
-  padding: 64px 20px 60px;
-  text-align: center;
-  color: var(--text-2);
-  background: #212224;
-}
-.empty-icon {
-  width: 56px;
-  height: 56px;
-  margin: 0 auto 14px;
+/* ============================ 左：空状态舞台（大字 + 剪影拼贴） ============================ */
+.stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 540px;
   display: flex;
   align-items: center;
+  border: 1px solid #2f3134;
+  border-radius: 8px;
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    radial-gradient(760px 480px at 18% 24%, rgba(0, 120, 212, 0.34), transparent 68%),
+    radial-gradient(620px 420px at 86% 76%, rgba(118, 82, 214, 0.22), transparent 68%),
+    linear-gradient(155deg, #1e2126 0%, #17191c 52%, #121315 100%);
+}
+.stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(16, 17, 19, 0.88) 0%, rgba(16, 17, 19, 0.64) 38%, rgba(16, 17, 19, 0.14) 62%, rgba(16, 17, 19, 0.5) 100%);
+}
+.stage-grid {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 22px 22px;
+  -webkit-mask-image: radial-gradient(ellipse at 50% 45%, #000 0%, transparent 78%);
+  mask-image: radial-gradient(ellipse at 50% 45%, #000 0%, transparent 78%);
+  opacity: 0.7;
+}
+.stage-glow {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(60px);
+  z-index: 0;
+  pointer-events: none;
+}
+.stage-glow.g1 {
+  width: 300px;
+  height: 300px;
+  left: -70px;
+  top: -80px;
+  background: rgba(0, 120, 212, 0.32);
+}
+.stage-glow.g2 {
+  width: 280px;
+  height: 280px;
+  right: -60px;
+  bottom: -70px;
+  background: rgba(120, 86, 220, 0.24);
+}
+.stage-word {
+  position: absolute;
+  z-index: 1;
+  font-weight: 900;
+  line-height: 0.86;
+  letter-spacing: 0.04em;
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.1);
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+}
+.stage-word.w1 {
+  right: -8px;
+  top: -26px;
+  font-size: 190px;
+  transform: rotate(-6deg);
+  -webkit-text-stroke-color: rgba(79, 193, 255, 0.12);
+}
+.stage-word.w2 {
+  left: -14px;
+  bottom: -44px;
+  font-size: 210px;
+  transform: rotate(-4deg);
+  -webkit-text-stroke-color: rgba(255, 255, 255, 0.09);
+}
+.collage {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.cc-card {
+  position: absolute;
+  aspect-ratio: 4 / 5;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  display: flex;
+  align-items: flex-end;
   justify-content: center;
-  border-radius: 6px;
-  background: #2a2b2e;
-  color: #6f9fd8;
+  overflow: hidden;
 }
-.empty-title {
-  font-size: 15px;
+.cc-card.h-blue { background: linear-gradient(160deg, #1b6fb8 0%, #0f3a68 58%, #0a1f38 100%); }
+.cc-card.h-violet { background: linear-gradient(160deg, #7a55c8 0%, #402b78 58%, #1d1438 100%); }
+.cc-card.h-teal { background: linear-gradient(160deg, #1e9a92 0%, #0f5456 58%, #082629 100%); }
+.cc-card.h-amber { background: linear-gradient(160deg, #c98a2e 0%, #75491a 58%, #33200c 100%); }
+.cc-card.h-rose { background: linear-gradient(160deg, #c2567e 0%, #6d2b4a 58%, #2f1220 100%); }
+.cc-avatar {
+  width: 76%;
+  height: auto;
+  fill: rgba(255, 255, 255, 0.72);
+  margin-bottom: -2%;
+}
+.stage-inner {
+  position: relative;
+  z-index: 3;
+  width: 100%;
+  padding: 44px 46px;
+  max-width: 640px;
+}
+.stage-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+  color: #4fc1ff;
+  font-size: 11.5px;
   font-weight: 600;
-  color: #e7e7e7;
-  margin-bottom: 6px;
+  letter-spacing: 0.8px;
 }
-.empty-desc {
-  font-size: 12.5px;
-  color: #8f8f8f;
-  margin-bottom: 18px;
-}
-.flat-btn {
-  height: 34px;
-  padding: 0 18px;
-  border-radius: 4px;
-  font-weight: 600;
-}
-.btn.primary.flat-btn {
+.sk-bar {
+  width: 10px;
+  height: 10px;
   background: #0078d4;
-  border-color: #0078d4;
+  flex: none;
+}
+.sk-sep {
+  width: 1px;
+  height: 11px;
+  background: #4a4b4f;
+}
+.sk-en {
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  color: #9aa3ad;
+  font-weight: 600;
+}
+.stage-title {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: clamp(46px, 5.6vw, 82px);
+  line-height: 1.08;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #f4f7fa;
+  text-shadow: 0 6px 30px rgba(0, 0, 0, 0.45);
+}
+.st-line {
+  display: block;
+}
+.st-grad {
+  background: linear-gradient(96deg, #6fd0ff 0%, #4fc1ff 38%, #7b9dff 72%, #9d7bff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 8px 26px rgba(0, 120, 212, 0.35));
+}
+.stage-en {
+  margin-top: 16px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 4.2px;
+  color: #7f8b97;
+}
+.stage-desc {
+  margin: 14px 0 0;
+  max-width: 440px;
+  font-size: 13px;
+  line-height: 1.85;
+  color: #aeb6bf;
+}
+.stage-actions {
+  margin-top: 28px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.s-cta {
+  height: 42px;
+  padding: 0 20px;
+  border-radius: 4px;
+  font-size: 13.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #0078d4;
+  border: 1px solid #0078d4;
   color: #fff;
 }
-.btn.primary.flat-btn:hover {
+.s-cta:hover {
   background: #1a8ce8;
   border-color: #1a8ce8;
+}
+.s-ghost {
+  height: 42px;
+  padding: 0 16px;
+  border-radius: 4px;
+  font-size: 12.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: rgba(45, 46, 50, 0.82);
+  border: 1px solid #454548;
+  color: #d9d9d9;
+}
+.s-ghost:hover {
+  background: #37383d;
+  border-color: #56575b;
+  color: #fff;
 }
 
 .plist {
@@ -721,8 +981,7 @@ async function openProjectsFolder() {
 
 /* ============================ 右：欢迎卡片 ============================ */
 .side-top {
-  flex: 1 1 auto;
-  min-height: 0;
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
 }
