@@ -75,7 +75,7 @@
             </h1>
             <div class="stage-en">START CREATING YOUR CHARACTER</div>
             <p class="stage-desc">
-              选择参考图、调整角色属性与参数，交给本地 ComfyUI 引擎生成角色设定图与三视图。
+              选择参考图、调整角色属性与参数，一键生成角色设定图与三视图。
             </p>
           </div>
         </div>
@@ -220,7 +220,7 @@
             <h1>欢迎使用 <span class="brand">CharacterCenter</span></h1>
             <p class="sub">
               通过自定义参考图或预设参考图，完成角色外观的搭配与调整，把参数与素材转成提示词与工作流，
-              交由 ComfyUI 引擎生成角色参考图，同样适合作为游戏角色图素材。
+              交由生成引擎输出角色参考图，同样适合作为游戏角色图素材。
             </p>
           </section>
 
