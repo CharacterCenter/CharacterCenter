@@ -283,43 +283,40 @@ function clearReadonly(dir) {
   } catch (e) { /* 忽略 */ }
 }
 
-/** 同步短暂等待（用于删除被短暂占用的文件时的重试） */
-function sleepSync(ms) {
-  try {
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-  } catch (e) { /* 环境不支持时忽略等待 */ }
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/** 带重试删除单个文件，返回最后的错误 */
-function unlinkWithRetry(p) {
+/** 带重试删除单个文件（异步，不阻塞主进程），返回最后的错误 */
+async function unlinkWithRetry(p) {
   let err = null;
   for (let i = 0; i < 10; i++) {
     try {
-      fs.chmodSync(p, 0o666);
+      await fs.promises.chmod(p, 0o666);
     } catch (e) { /* 忽略只读属性修改失败 */ }
     try {
-      fs.unlinkSync(p);
+      await fs.promises.unlink(p);
       return null;
     } catch (e) {
       if (e.code === 'ENOENT') return null;
       err = e;
-      sleepSync(120);
+      await delay(120);
     }
   }
   return err;
 }
 
-/** 带重试删除空目录，返回最后的错误 */
-function rmdirWithRetry(p) {
+/** 带重试删除空目录（异步），返回最后的错误 */
+async function rmdirWithRetry(p) {
   let err = null;
   for (let i = 0; i < 10; i++) {
     try {
-      fs.rmdirSync(p);
+      await fs.promises.rmdir(p);
       return null;
     } catch (e) {
       if (e.code === 'ENOENT') return null;
       err = e;
-      sleepSync(120);
+      await delay(120);
     }
   }
   return err;
@@ -327,12 +324,13 @@ function rmdirWithRetry(p) {
 
 /**
  * 自底向上逐个删除目录内容；返回 true 表示全部删除干净。
- * 与 fs.rmSync(recursive) 相比，可针对单个被占用文件重试，不因一个文件卡住整个工程。
+ * 与 fs.rm(recursive) 相比，可针对单个被占用文件重试，不因一个文件卡住整个工程。
+ * 全部采用异步接口 + await 延时，避免删除期间界面卡死。
  */
-function purgeDir(dir) {
+async function purgeDir(dir) {
   let entries = [];
   try {
-    entries = fs.readdirSync(dir, { withFileTypes: true });
+    entries = await fs.promises.readdir(dir, { withFileTypes: true });
   } catch (e) {
     if (e.code === 'ENOENT') return true;
     return false;
@@ -341,33 +339,33 @@ function purgeDir(dir) {
   for (const ent of entries) {
     const p = path.join(dir, ent.name);
     if (ent.isDirectory() && !ent.isSymbolicLink()) {
-      if (!purgeDir(p)) ok = false;
-      if (rmdirWithRetry(p)) ok = false;
+      if (!(await purgeDir(p))) ok = false;
+      if (await rmdirWithRetry(p)) ok = false;
     } else {
-      if (unlinkWithRetry(p)) ok = false;
+      if (await unlinkWithRetry(p)) ok = false;
     }
   }
   if (!ok) return false;
-  return !rmdirWithRetry(dir);
+  return !(await rmdirWithRetry(dir));
 }
 
 /**
- * 删除工程目录。
+ * 删除工程目录（异步）。
  * Windows 下预览图/记录文件可能被图片缓存短暂占用：
- * 先用 fs.rmSync 带重试快速删除，失败再逐个文件清理重试；最终失败给出可读的中文提示。
+ * 先用 fs.promises.rm 带重试快速删除，失败再逐个文件清理重试；最终失败给出可读的中文提示。
  */
-function deleteProject(id) {
+async function deleteProject(id) {
   const dir = projectDir(id);
   if (!fs.existsSync(dir)) throw new Error('工程不存在');
   let lastErr = null;
   try {
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 6, retryDelay: 100 });
+    await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 6, retryDelay: 120 });
   } catch (e) {
     lastErr = e;
   }
   if (fs.existsSync(dir)) {
     clearReadonly(dir);
-    const ok = purgeDir(dir);
+    const ok = await purgeDir(dir);
     if (!ok && fs.existsSync(dir)) {
       const detail = lastErr ? (lastErr.code || lastErr.message || String(lastErr)) : '';
       const err = new Error(`工程文件被占用，未能完全删除${detail ? `（${detail}）` : ''}，请关闭正在预览的图片或资源管理器窗口后重试`);

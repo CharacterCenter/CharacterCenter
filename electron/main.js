@@ -203,9 +203,9 @@ function registerIpc() {
     }
   });
 
-  ipcMain.handle('projects:delete', (_e, id) => {
+  ipcMain.handle('projects:delete', async (_e, id) => {
     try {
-      data.deleteProject(id);
+      await data.deleteProject(id);
       return { ok: true };
     } catch (e) {
       return { ok: false, message: e.message };
