@@ -326,7 +326,8 @@ function registerIpc() {
         positive: prompt.positive,
         negative: prompt.negative,
         keys: prompt.keys,
-        usedParams: prompt.usedParams
+        usedParams: prompt.usedParams,
+        h3Refs: (prompt.h3Refs || []).map((r, i) => ({ index: i + 1, key: r.key, zh: r.zh, name: r.name, source: r.source }))
       };
     } catch (e) {
       return { ok: false, message: (e && e.message) || String(e) };

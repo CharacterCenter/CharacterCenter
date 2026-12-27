@@ -283,7 +283,7 @@
               <div class="field">
                 <label>清晰度（百万像素）</label>
                 <input class="input" type="number" v-model.number="form.engine.h3.megapixels" min="0.5" max="16" step="0.5" />
-                <div class="hint">2 ≈ 1248×1664；4 ≈ 1760×2352（模型原生清晰度）。越大越清晰，也越吃显存；12GB 显存建议 2~4。</div>
+                <div class="hint">工程页顶部「输出尺寸」预设会覆盖这里：2K = 2 百万像素（≈1248×1664），1K = 1 百万像素（≈896×1184）。此数值仅作兜底。</div>
               </div>
               <div class="field">
                 <label>采样步数</label>

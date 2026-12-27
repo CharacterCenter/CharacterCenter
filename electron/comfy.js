@@ -403,6 +403,28 @@ function resolveImageParam(project, key) {
 
 const APPEARANCE_PRIORITY = ['skirt', 'top', 'bottom', 'hairstyle', 'headwear', 'face', 'legsWear', 'shoes'];
 
+// MiniMax H3 参考图：排列顺序与在提示词中的用途说明（<Picture n>）
+const H3_REF_PRIORITY = ['face', 'hairstyle', 'headwear', 'top', 'bottom', 'skirt', 'legsWear', 'shoes', 'pose'];
+const H3_REF_LABELS = {
+  face: 'face and facial features reference',
+  hairstyle: 'hairstyle reference',
+  headwear: 'headwear reference',
+  top: 'top clothing reference',
+  bottom: 'bottom clothing reference',
+  skirt: 'dress / skirt reference',
+  legsWear: 'legwear reference',
+  shoes: 'shoes reference',
+  pose: "pose reference (match its body pose, stance and camera angle only; do not copy the person's identity or clothing from it)"
+};
+
+/** 工程「输出尺寸」预设（2K / 1K）对应的目标像素面积（MP） */
+function projectMegapixels(project, fallback) {
+  const v = project && project.输出尺寸;
+  if (v === '1K') return 1;
+  if (v === '2K') return 2;
+  return Number(fallback) > 0 ? Number(fallback) : 2;
+}
+
 /**
  * 生成提示词 + 生成工作流所需的参考图
  * engine: 'h3' | 'sd15'
@@ -461,10 +483,35 @@ function buildPrompt({ project, settings, engine }) {
     }
   }
 
+  // MiniMax H3：有实际图片文件的参考图按固定顺序接入工作流（对应提示词里的 <Picture n>）
+  const h3Refs = [];
+  if (isH3) {
+    for (const key of keys) {
+      const c = CATS.categories[key];
+      if (c.kind !== 'image') continue;
+      const d = details[key];
+      if (d && d.abs && fs.existsSync(d.abs)) {
+        h3Refs.push({ key, category: key, zh: c.zh, name: d.name || '', source: d.source, abs: d.abs });
+      }
+    }
+    h3Refs.sort((a, b) => {
+      const ia = H3_REF_PRIORITY.indexOf(a.key);
+      const ib = H3_REF_PRIORITY.indexOf(b.key);
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+    });
+  }
+
   const extraPos = (settings.prompt && settings.prompt.extraPositive) || '';
   if (extraPos.trim()) parts.push(extraPos.trim());
 
-  const positive = parts.join(', ').replace(/\s*,\s*/g, ', ').replace(/(,\s*)+/g, ', ').trim();
+  let positive = parts.join(', ').replace(/\s*,\s*/g, ', ').replace(/(,\s*)+/g, ', ').trim();
+  if (h3Refs.length) {
+    const desc = h3Refs.map((r, i) => `<Picture ${i + 1}> is the ${H3_REF_LABELS[r.key] || r.zh + ' reference'}`).join('; ');
+    positive =
+      `Generate a new full-body character reference image guided by the attached reference pictures: ${desc}. ` +
+      `Keep the character's identity, hairstyle, clothing and accessories consistent with the reference pictures and follow this description: ` +
+      positive;
+  }
   let negative = '';
   // MiniMax H3 Image 以 CFG=1 采样，没有负面提示词，避免的内容已写进正向提示词
   if (!isH3) {
@@ -473,7 +520,7 @@ function buildPrompt({ project, settings, engine }) {
     if (extraNeg.trim()) negative += ', ' + extraNeg.trim();
   }
 
-  return { positive, negative, details, usedParams, refs, keys };
+  return { positive, negative, details, usedParams, refs, keys, h3Refs };
 }
 
 /* =============================== 工作流构建 =============================== */
@@ -583,36 +630,48 @@ function assertRequiredParams(project) {
 }
 
 /** MiniMax H3 Image（本地）工作流：DiT + Qwen3-VL 文本编码器 + H3 Image VAE，6 步 CFG=1 */
-function buildH3Workflow({ prompt, settings, project, seed }) {
+function buildH3Workflow({ prompt, settings, project, seed, uploads = [], megapixels }) {
   const h = h3Settings(settings);
-  return {
+  const mp = projectMegapixels(project, megapixels || h.megapixels);
+  const condInputs = {
+    clip: ['2', 0],
+    vae: ['3', 0],
+    prompt: prompt.positive,
+    width: ['4', 0],
+    height: ['4', 1]
+  };
+  const wf = {
     '1': { class_type: 'UNETLoader', inputs: { unet_name: h.unet, weight_dtype: 'default' } },
     '2': { class_type: 'CLIPLoader', inputs: { clip_name: h.clip, type: 'minimax', device: 'default' } },
     '3': { class_type: 'VAELoader', inputs: { vae_name: h.vae } },
-    '4': { class_type: 'ResolutionSelector', inputs: { aspect_ratio: h.aspectRatio, megapixels: h.megapixels, multiple: 32 } },
-    '5': {
-      class_type: 'MiniMaxH3ImageConditioning',
-      inputs: { clip: ['2', 0], vae: ['3', 0], prompt: prompt.positive, width: ['4', 0], height: ['4', 1] }
-    },
-    '6': { class_type: 'ConditioningZeroOut', inputs: { conditioning: ['5', 0] } },
-    '7': {
-      class_type: 'KSampler',
-      inputs: {
-        model: ['1', 0],
-        seed: seed,
-        steps: h.steps,
-        cfg: 1,
-        sampler_name: h.samplerName,
-        scheduler: h.scheduler,
-        positive: ['5', 0],
-        negative: ['6', 0],
-        latent_image: ['5', 1],
-        denoise: 1
-      }
-    },
-    '8': { class_type: 'VAEDecode', inputs: { samples: ['7', 0], vae: ['3', 0] } },
-    '9': { class_type: 'SaveImage', inputs: { images: ['8', 0], filename_prefix: 'CharacterCenter/' + project.工程ID } }
+    '4': { class_type: 'ResolutionSelector', inputs: { aspect_ratio: h.aspectRatio, megapixels: mp, multiple: 32 } }
   };
+  // 参考图节点（LoadImage）按顺序挂到 Conditioning 的动态图像输入 images.image_n
+  uploads.forEach((up, i) => {
+    const id = String(10 + i);
+    wf[id] = { class_type: 'LoadImage', inputs: { image: up.image } };
+    condInputs[`images.image_${i + 1}`] = [id, 0];
+  });
+  wf['5'] = { class_type: 'MiniMaxH3ImageConditioning', inputs: condInputs };
+  wf['6'] = { class_type: 'ConditioningZeroOut', inputs: { conditioning: ['5', 0] } };
+  wf['7'] = {
+    class_type: 'KSampler',
+    inputs: {
+      model: ['1', 0],
+      seed: seed,
+      steps: h.steps,
+      cfg: 1,
+      sampler_name: h.samplerName,
+      scheduler: h.scheduler,
+      positive: ['5', 0],
+      negative: ['6', 0],
+      latent_image: ['5', 1],
+      denoise: 1
+    }
+  };
+  wf['8'] = { class_type: 'VAEDecode', inputs: { samples: ['7', 0], vae: ['3', 0] } };
+  wf['9'] = { class_type: 'SaveImage', inputs: { images: ['8', 0], filename_prefix: 'CharacterCenter/' + project.工程ID } };
+  return wf;
 }
 
 function formatElapsed(ms) {
@@ -669,7 +728,17 @@ async function generate({ project, settings, onUpdate }) {
   let usedRefs = [];
 
   if (scheme === 'h3') {
-    workflow = buildH3Workflow({ prompt, settings, project, seed });
+    const refs = prompt.h3Refs || [];
+    const h3Uploads = [];
+    for (let i = 0; i < refs.length; i++) {
+      const r = refs[i];
+      notify(`上传参考图 ${i + 1}/${refs.length}（${r.zh}）`, 3 + (i * 2) / Math.max(1, refs.length));
+      const name = `cc_${project.工程ID}_${r.key}_${Date.now().toString(36)}${path.extname(r.abs).toLowerCase()}`;
+      const up = await uploadImage(cfg, r.abs, name);
+      h3Uploads.push({ image: up, key: r.key });
+      usedRefs.push({ 角色: `${r.zh}参考`, 分类: r.category, 名称: r.name, 文件: up });
+    }
+    workflow = buildH3Workflow({ prompt, settings, project, seed, uploads: h3Uploads });
   } else {
     const needPose = settings.model.poseControl && prompt.refs.pose;
     const needRef = settings.model.refControl && prompt.refs.appearance;
@@ -707,18 +776,20 @@ async function generate({ project, settings, onUpdate }) {
   let samplerMeta;
   if (scheme === 'h3') {
     const h = h3Settings(settings);
+    const mp = projectMegapixels(project, h.megapixels);
     samplerMeta = {
       生成方案: 'MiniMax H3 Image（本地）',
       种子: seed,
       步数: h.steps,
       CFG: 1,
       画幅比例: h.aspectRatio,
-      分辨率: `${h.megapixels} MP`,
+      输出尺寸: `${project.输出尺寸 || '2K'}（${mp} MP）`,
       采样器: h.samplerName,
       调度器: h.scheduler,
       UNet模型: h.unet,
       文本编码器: h.clip,
       VAE: h.vae,
+      参考图: usedRefs.length ? usedRefs.map((r) => `${r.角色}：${r.名称 || r.文件}`).join('、') : '无',
       任务ID: promptId
     };
   } else {

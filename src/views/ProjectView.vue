@@ -202,6 +202,23 @@
         </div>
         <div class="pv-body">
           <div class="pv-tip">提示词随右侧参数修改实时更新，内容与点击「生成角色图」时实际提交的提示词完全一致。</div>
+          <div class="pv-refs" v-if="livePrompt.scheme === 'h3'">
+            <div class="pv-label">
+              <span>接入工作流的参考图 <span class="pv-count">按顺序对应提示词中的 &lt;Picture n&gt;</span></span>
+              <span class="pv-refcnt">{{ livePrompt.refs.length }} 张</span>
+            </div>
+            <div v-if="livePrompt.refs.length" class="pv-reflist">
+              <div class="pv-refitem" v-for="r in livePrompt.refs" :key="r.index">
+                <span class="pv-refno mono">&lt;Picture {{ r.index }}&gt;</span>
+                <span class="pv-refzh">{{ r.zh }}</span>
+                <span class="pv-refname ellipsis" :title="r.name">{{ r.name || '—' }}</span>
+                <span class="tag mini">{{ r.source === '上传' ? '我的上传' : '预设' }}</span>
+              </div>
+            </div>
+            <div v-else class="pv-none">
+              当前没有可接入的参考图：选择带参考图的预设或上传自己的素材后，会按顺序以 &lt;Picture 1&gt;、&lt;Picture 2&gt;… 输入到 MiniMax H3 Image 工作流。
+            </div>
+          </div>
           <div v-if="livePrompt.error" class="pv-err">构建提示词失败：{{ livePrompt.error }}</div>
           <div v-else-if="livePrompt.loading && !livePrompt.positive" class="pv-loading">
             <i class="pv-spin"></i>正在按当前参数构建提示词…
@@ -263,14 +280,40 @@ function gcd(a, b) {
   }
   return a || 1;
 }
+const COMMON_RATIOS = [
+  [1, 1],
+  [2, 3],
+  [3, 2],
+  [3, 4],
+  [4, 3],
+  [4, 5],
+  [5, 4],
+  [9, 16],
+  [16, 9],
+  [2, 1],
+  [1, 2],
+  [21, 9]
+];
 const ratioText = computed(() => {
   if (!dims.value) return '';
   const { w, h } = dims.value;
+  const val = w / h;
+  // 像素尺寸经过 32 对齐取整，先按相对误差 1.5% 匹配常见画幅比例
+  let best = null;
+  let bestErr = 0.015;
+  for (const [rw, rh] of COMMON_RATIOS) {
+    const err = Math.abs(val - rw / rh) / (rw / rh);
+    if (err <= bestErr) {
+      bestErr = err;
+      best = `${rw}:${rh}`;
+    }
+  }
+  if (best) return best;
   const g = gcd(w, h);
   const rw = Math.round(w / g);
   const rh = Math.round(h / g);
-  if (rw > 40 || rh > 40) return `${(w / h).toFixed(2)} : 1`;
-  return `${rw}:${rh}`;
+  if (rw <= 24 && rh <= 24) return `${rw}:${rh}`;
+  return `${(w / h).toFixed(2)} : 1`;
 });
 
 watch(previewRel, () => {
@@ -290,7 +333,7 @@ const curDur = computed(() => (currentRecord.value && currentRecord.value.耗时
 
 // 浏览提示词弹窗：展示按当前参数实时构建的完整提示词
 const promptOpen = ref(false);
-const livePrompt = ref({ positive: '', negative: '', scheme: '', schemeText: '', error: '', loading: false });
+const livePrompt = ref({ positive: '', negative: '', scheme: '', schemeText: '', error: '', loading: false, refs: [] });
 const posCount = computed(() => (livePrompt.value.positive || '').length);
 const negCount = computed(() => (livePrompt.value.negative || '').length);
 let promptSeq = 0;
@@ -314,7 +357,8 @@ async function refreshPrompt() {
       scheme: r.scheme || '',
       schemeText: r.scheme === 'h3' ? 'MiniMax H3 Image' : r.scheme === 'sd15' ? 'SD1.5 + ControlNet' : '',
       error: '',
-      loading: false
+      loading: false,
+      refs: Array.isArray(r.h3Refs) ? r.h3Refs : []
     };
   } catch (e) {
     if (seq === promptSeq) livePrompt.value = { ...livePrompt.value, loading: false, error: (e && e.message) || String(e) };
@@ -362,7 +406,8 @@ const samplerText = computed(() => {
   const scheme = (st.engine && st.engine.scheme) || 'auto';
   if (scheme !== 'sd15') {
     const h = (st.engine && st.engine.h3) || {};
-    return `MiniMax H3 Image · ${h.steps || 6} 步 · ${h.megapixels || 2}MP`;
+    const mp = outSize.value === '1K' ? 1 : 2;
+    return `MiniMax H3 Image · ${h.steps || 6} 步 · ${outSize.value}（${mp}MP）`;
   }
   const s = st.sampler;
   return s ? `${s.width}×${s.height} · ${s.steps} 步 · CFG ${s.cfg}` : '';
@@ -822,6 +867,56 @@ function openHistory() {
   font-size: 11.5px;
   color: #8b8b8b;
   line-height: 1.6;
+}
+.pv-refs {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.pv-refcnt {
+  font-size: 11px;
+  color: var(--text-3);
+  font-weight: 400;
+}
+.pv-reflist {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  border: 1px solid var(--border-soft);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.pv-refitem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  background: #2a2a2b;
+  font-size: 12px;
+}
+.pv-refitem:nth-child(even) {
+  background: #232324;
+}
+.pv-refno {
+  flex: none;
+  color: var(--link);
+  font-size: 11.5px;
+}
+.pv-refzh {
+  flex: none;
+  color: #d0d0d0;
+}
+.pv-refname {
+  flex: 1;
+  min-width: 0;
+  color: #8f8f8f;
+  font-size: 11.5px;
+}
+.pv-refs .tag.mini {
+  flex: none;
+  height: 17px;
+  padding: 0 5px;
+  font-size: 10px;
 }
 .pv-err {
   padding: 9px 12px;
