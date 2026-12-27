@@ -48,7 +48,7 @@
             <div class="tile-name ellipsis">{{ p.name }}</div>
           </button>
           <div v-if="!presets.length && !c.allowNone" class="empty-tip span">
-            该分类还没有预设参考图，可在「软件 → 预设管理」中导入，或直接上传参考图。
+            该分类还没有预设参考图。请先到「软件 → 设置 → 高级设置 → ⑦ 预设仓库」拉取预设，或在「我的上传」里上传参考图。
           </div>
         </div>
 

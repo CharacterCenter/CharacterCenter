@@ -49,7 +49,7 @@ const DEFAULT_SETTINGS = {
     extraPositive: '',
     extraNegative: ''
   },
-  // 预设仓库：内置预设统一存放在远程仓库，可在设置页修改地址并拉取更新
+  // 预设仓库：预设统一存放在远程仓库（软件默认不附带预设，首次使用需在设置页拉取）
   presets: {
     repoUrl: 'https://github.com/CharacterCenter/CharacterCenter-Preset'
   }
@@ -78,18 +78,11 @@ function init(app) {
   ensureDir(path.join(dataRoot, 'predefined'));
   ensureDir(path.join(dataRoot, 'predefined', 'person'));
   ensureDir(path.join(dataRoot, 'predefined', 'cg'));
-  // 先初始化预设（内含从内置资源拷贝、补齐目录结构）
+  // 初始化预设目录结构（软件不附带内置预设，首次使用需从预设仓库拉取）
   require('./presets').init({
     dataRoot,
-    bundledDir: bundledPredefinedDir(app),
     categories: CATS
   });
-}
-
-function bundledPredefinedDir(app) {
-  return app.isPackaged
-    ? path.join(process.resourcesPath, 'predefined')
-    : path.join(app.getAppPath(), 'resources', 'predefined');
 }
 
 function getDataRoot() {

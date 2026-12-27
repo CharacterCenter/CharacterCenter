@@ -427,6 +427,20 @@ function registerIpc() {
 /* =============================== 启动 =============================== */
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
+  // 预设仓库下载走 Electron 网络栈：自动遵循系统代理（如 Clash/VPN），避免 GitHub 直连不通
+  presetRepo.setFetcher(async (url, { timeout = 30000, headers = {} } = {}) => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeout);
+    try {
+      const res = await net.fetch(url, { headers, signal: ctrl.signal });
+      const body = Buffer.from(await res.arrayBuffer());
+      const h = {};
+      res.headers.forEach((v, k) => { h[k] = v; });
+      return { status: res.status, headers: h, body };
+    } finally {
+      clearTimeout(timer);
+    }
+  });
   data.init(app);
   registerFileProtocol();
   registerIpc();

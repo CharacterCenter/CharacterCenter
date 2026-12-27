@@ -70,7 +70,7 @@
           <button class="nav-item" :class="{ active: sec === 'presetRepo' }" @click="sec = 'presetRepo'">
             <span class="ni-main">
               ⑦ 预设仓库
-              <span class="ni-sub">拉取更新内置预设</span>
+              <span class="ni-sub">拉取 / 更新预设</span>
             </span>
             <span class="ni-pill" :class="repoPill.cls">{{ repoPill.text }}</span>
           </button>
@@ -471,12 +471,12 @@
         <template v-else-if="sec === 'presetRepo'">
           <section class="panel">
             <div class="p-head">
-              <h2 class="p-title">⑦ 预设仓库（内置预设在线上统一更新）</h2>
+              <h2 class="p-title">⑦ 预设仓库（预设统一从线上拉取）</h2>
               <span class="p-state" :class="repoPill.cls">{{ repoPill.text }}</span>
             </div>
             <p class="p">
-              头饰、发型、脸、服装、动作等内置预设参考图统一存放在远程预设仓库。设置仓库地址后点击「拉取预设」，软件会下载仓库里最新的
-              <span class="mono">manifest.json</span> 与预设图片并同步到本地，预设管理、提示词与生成流程会立即使用更新后的版本，无需重装软件。
+              头饰、发型、脸、服装、动作等预设参考图统一存放在远程预设仓库，<b>软件默认不携带任何预设</b>。首次安装后需要先在下方点击「拉取预设」，软件会下载仓库里的
+              <span class="mono">manifest.json</span> 与预设图片并同步到本地，之后各分类才会有预设可选；仓库更新后再拉取即可同步最新版本，无需重装软件。
             </p>
           </section>
 
@@ -528,7 +528,7 @@
                 </div>
               </template>
               <div v-else class="rs-empty">
-                尚未从仓库拉取过，当前使用随软件附带的内置预设。填好仓库地址后点「拉取预设」即可同步最新版本。
+                尚未拉取过预设。软件默认不附带预设，首次使用请点击上方「拉取预设」，本地才会有可用的预设参考图。
               </div>
               <div class="hint">
                 拉取只更新仓库里的预设：仓库中已删除的旧预设会被清理，你自己导入的本地预设不会受影响；地址填错或网络不通时本地预设保持原样。

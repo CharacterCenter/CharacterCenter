@@ -33,6 +33,21 @@
     </div>
 
     <div class="p-scroll scroll">
+      <div v-if="totalPresets === 0" class="first-run">
+        <div class="fr-title">本地还没有任何预设</div>
+        <div class="fr-desc">
+          软件默认不携带预设参考图。首次使用请先从预设仓库拉取，拉取后下方各分类会立即出现对应预设；也可以导入自己的参考图。
+        </div>
+        <div class="fr-row">
+          <button class="btn primary" :disabled="pulling" @click="pullFromRepo">
+            <i v-if="pulling" class="spin"></i>
+            {{ pulling ? '正在拉取…' : '拉取预设' }}
+          </button>
+          <span class="fr-url mono" :title="repoUrl">{{ repoUrl }}</span>
+        </div>
+        <div v-if="pullError" class="fr-err">{{ pullError }}</div>
+      </div>
+
       <div class="note">
         预设参考图存放在 <span class="mono">CharacterCenterData/predefined/{{ type }}/{{ catDir }}/</span>；每个预设可编辑「名称」与「提示词关键词」。
         直接把图片放进对应分类文件夹也会被自动识别为预设。修改后会立即影响后续生成使用的提示词。
@@ -92,7 +107,7 @@
 
 <script setup>
 import { ref, reactive, computed } from 'vue';
-import { state, back, addPreset, updatePreset, removePreset, dialog } from '../store';
+import { state, back, addPreset, updatePreset, removePreset, dialog, pullPresetRepo, notify } from '../store';
 import { CATS, ORDER, presetList } from '../lib/params';
 
 const cc = window.cc;
@@ -100,12 +115,44 @@ const type = ref('person');
 const catKey = ref('headwear');
 const editing = ref(null);
 const editForm = reactive({ name: '', tags: '' });
+const pulling = ref(false);
+const pullError = ref('');
 
 const cats = computed(() =>
   ORDER.filter((k) => CATS[k].preset).map((k) => ({ key: k, zh: CATS[k].zh, dir: CATS[k].dir }))
 );
 const catDir = computed(() => CATS[catKey.value].dir);
 const list = computed(() => presetList(state.presets, type.value, catKey.value));
+const repoUrl = computed(() => (state.settings && state.settings.presets && state.settings.presets.repoUrl) || 'https://github.com/CharacterCenter/CharacterCenter-Preset');
+const totalPresets = computed(() => {
+  let n = 0;
+  for (const t of ['person', 'cg']) {
+    for (const c of cats.value) n += presetList(state.presets, t, c.key).length;
+  }
+  return n;
+});
+
+async function pullFromRepo() {
+  if (pulling.value) return;
+  pullError.value = '';
+  pulling.value = true;
+  try {
+    const r = await pullPresetRepo(repoUrl.value);
+    if (r && r.ok) {
+      notify(`预设已拉取（共 ${r.total} 项）`, 'success');
+    } else {
+      const msg = (r && r.message) || '拉取失败';
+      pullError.value = msg;
+      notify('拉取失败：' + msg, 'error');
+    }
+  } catch (e) {
+    const msg = (e && e.message) || String(e);
+    pullError.value = msg;
+    notify('拉取失败：' + msg, 'error');
+  } finally {
+    pulling.value = false;
+  }
+}
 
 function countOf(key) {
   return presetList(state.presets, type.value, key).length;
@@ -242,6 +289,48 @@ async function remove(p) {
   overflow-y: auto;
   padding-bottom: 24px;
   padding-right: 4px;
+}
+.first-run {
+  background: #252526;
+  border: 1px solid #3c3c3c;
+  border-left: 3px solid var(--accent);
+  border-radius: 2px;
+  padding: 16px 18px;
+  margin-bottom: 14px;
+}
+.fr-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #e7e7e7;
+}
+.fr-desc {
+  margin-top: 6px;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--text-2);
+}
+.fr-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+.fr-url {
+  font-size: 11.5px;
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fr-err {
+  margin-top: 10px;
+  padding: 7px 10px;
+  border: 1px solid rgba(241, 76, 76, 0.45);
+  background: var(--err-soft);
+  color: #e0a6a1;
+  font-size: 12px;
+  border-radius: 2px;
+  word-break: break-all;
 }
 .note {
   font-size: 12px;
