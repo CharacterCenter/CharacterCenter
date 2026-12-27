@@ -196,11 +196,6 @@
       </section>
 
       <footer class="foot">
-        <div class="foot-left">
-          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M1.8 4.4c0-.6.5-1.1 1.1-1.1h3l1.3 1.4h5.9c.6 0 1.1.5 1.1 1.1v5.8c0 .6-.5 1.1-1.1 1.1H2.9c-.6 0-1.1-.5-1.1-1.1V4.4z" /></svg>
-          <span class="muted">数据目录</span>
-          <span class="mono ellipsis">{{ state.info.dataRoot }}</span>
-        </div>
         <div class="foot-right">
           <span class="mono">v{{ state.info.version }}</span>
         </div>
@@ -1194,22 +1189,11 @@ async function openProjectsFolder() {
   padding: 13px 2px 12px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 16px;
   border-top: 1px solid #2a2b2e;
   color: #7a7a7a;
   flex: none;
-}
-.foot-left {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  font-size: 11.5px;
-}
-.foot-left .mono {
-  color: #8f8f8f;
-  max-width: 62vw;
 }
 .foot-right {
   font-size: 11px;
