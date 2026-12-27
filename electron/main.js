@@ -297,6 +297,42 @@ function registerIpc() {
   /* ---- 历史 ---- */
   ipcMain.handle('history:list', (_e, projectId) => data.listHistory(projectId));
 
+  /* ---- 实时提示词预览（按当前参数构建，与生成时完全一致） ---- */
+  let promptModelsCache = { key: '', at: 0, models: null };
+  ipcMain.handle('prompt:preview', async (_e, payload) => {
+    try {
+      const project = payload && payload.project;
+      if (!project) return { ok: false, message: '缺少工程数据' };
+      const settings = data.readSettings();
+      const rawScheme = (settings.engine && settings.engine.scheme) || 'auto';
+      let scheme = rawScheme === 'sd15' ? 'sd15' : rawScheme === 'h3' ? 'h3' : 'auto';
+      if (scheme === 'auto') {
+        const cfg = settings.comfy || {};
+        const key = `${cfg.host}:${cfg.port}`;
+        try {
+          if (!promptModelsCache.models || promptModelsCache.key !== key || Date.now() - promptModelsCache.at > 30000) {
+            promptModelsCache = { key, at: Date.now(), models: await comfy.getModels(cfg) };
+          }
+          scheme = comfy.resolveScheme(settings, promptModelsCache.models);
+        } catch (e) {
+          // 服务器不可达时按默认方案（H3）展示
+          scheme = 'h3';
+        }
+      }
+      const prompt = comfy.buildPrompt({ project, settings, engine: scheme });
+      return {
+        ok: true,
+        scheme,
+        positive: prompt.positive,
+        negative: prompt.negative,
+        keys: prompt.keys,
+        usedParams: prompt.usedParams
+      };
+    } catch (e) {
+      return { ok: false, message: (e && e.message) || String(e) };
+    }
+  });
+
   ipcMain.handle('history:exportImage', async (_e, { projectId, rel, name }) => {
     try {
       const abs = data.toAbs(rel);

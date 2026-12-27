@@ -114,17 +114,15 @@
             <span class="im-k">耗时</span>
             <span class="im-v mono">{{ curDur || '未记录' }}</span>
           </span>
-          <span class="bar-spacer"></span>
-          <button class="fbtn" :disabled="!curPrompts.pos && !curPrompts.neg" @click="promptOpen = true">
-            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
-              <path d="M5.5 4.2L1.8 8l3.7 3.8M10.5 4.2L14.2 8l-3.7 3.8" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-            浏览提示词
-          </button>
         </template>
-        <template v-else>
-          <span class="im-idle">{{ state.generating ? '正在生成新预览图…' : '尚未生成预览图' }}</span>
-        </template>
+        <span v-else class="im-idle">{{ state.generating ? '正在生成新预览图…' : '尚未生成预览图' }}</span>
+        <span class="bar-spacer"></span>
+        <button class="fbtn" title="查看当前参数对应的完整提示词（实时更新）" @click="openPrompt">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
+            <path d="M5.5 4.2L1.8 8l3.7 3.8M10.5 4.2L14.2 8l-3.7 3.8" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          浏览提示词
+        </button>
       </div>
 
       <div class="progress-wrap">
@@ -188,14 +186,13 @@
       </div>
     </aside>
 
-    <!-- 提示词浏览弹窗 -->
+    <!-- 提示词浏览弹窗（实时，按当前参数构建） -->
     <div v-if="promptOpen" class="pv-overlay" @click.self="promptOpen = false">
       <div class="pv-dialog" role="dialog">
         <div class="pv-head">
-          <div class="pv-title">提示词</div>
-          <span class="pv-sub mono" v-if="currentRecord">
-            {{ currentRecord.时间 }}<template v-if="curDur"> · 耗时 {{ curDur }}</template>
-          </span>
+          <div class="pv-title">当前参数提示词</div>
+          <span class="pv-live"><i></i>实时</span>
+          <span class="pv-scheme">{{ livePrompt.schemeText }}</span>
           <span class="bar-spacer"></span>
           <button class="pv-close" title="关闭" @click="promptOpen = false">
             <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
@@ -204,20 +201,30 @@
           </button>
         </div>
         <div class="pv-body">
-          <div class="pv-sec">
-            <div class="pv-label">
-              <span>正向提示词</span>
-              <button class="pv-copy" :disabled="!curPrompts.pos" @click="copyPrompt(curPrompts.pos)">复制</button>
-            </div>
-            <pre class="pv-text pos">{{ curPrompts.pos || '（该记录未保存提示词）' }}</pre>
+          <div class="pv-tip">提示词随右侧参数修改实时更新，内容与点击「生成角色图」时实际提交的提示词完全一致。</div>
+          <div v-if="livePrompt.error" class="pv-err">构建提示词失败：{{ livePrompt.error }}</div>
+          <div v-else-if="livePrompt.loading && !livePrompt.positive" class="pv-loading">
+            <i class="pv-spin"></i>正在按当前参数构建提示词…
           </div>
-          <div class="pv-sec">
-            <div class="pv-label">
-              <span>负向提示词</span>
-              <button class="pv-copy" :disabled="!curPrompts.neg" @click="copyPrompt(curPrompts.neg)">复制</button>
+          <template v-else>
+            <div class="pv-sec">
+              <div class="pv-label">
+                <span>正向提示词 <span class="pv-count">{{ posCount }} 字符</span></span>
+                <button class="pv-copy" :disabled="!livePrompt.positive" @click="copyPrompt(livePrompt.positive)">复制</button>
+              </div>
+              <pre class="pv-text pos">{{ livePrompt.positive || '（暂无内容）' }}</pre>
             </div>
-            <pre class="pv-text neg">{{ curPrompts.neg || '（无负向提示词）' }}</pre>
-          </div>
+            <div class="pv-sec">
+              <div class="pv-label">
+                <span>负向提示词 <span class="pv-count">{{ negCount }} 字符</span></span>
+                <button class="pv-copy" :disabled="!livePrompt.negative" @click="copyPrompt(livePrompt.negative)">复制</button>
+              </div>
+              <pre v-if="livePrompt.negative" class="pv-text neg">{{ livePrompt.negative }}</pre>
+              <div v-else class="pv-none">
+                {{ livePrompt.scheme === 'h3' ? 'MiniMax H3 Image 使用 CFG = 1 采样，不使用负向提示词，需要避免的内容已直接写入正向提示词。' : '当前没有负向提示词，可在「设置 → 高级设置 → 附加提示词」中补充。' }}
+              </div>
+            </div>
+          </template>
         </div>
       </div>
     </div>
@@ -280,13 +287,56 @@ const currentRecord = computed(() => {
   return state.history.find((h) => h.图片 === rel) || null;
 });
 const curDur = computed(() => (currentRecord.value && currentRecord.value.耗时) || '');
-const curPrompts = computed(() => {
-  const p = currentRecord.value && currentRecord.value.数据 && currentRecord.value.数据.提示词;
-  return { pos: (p && p.正向提示词) || '', neg: (p && p.负向提示词) || '' };
-});
 
-// 浏览提示词弹窗
+// 浏览提示词弹窗：展示按当前参数实时构建的完整提示词
 const promptOpen = ref(false);
+const livePrompt = ref({ positive: '', negative: '', scheme: '', schemeText: '', error: '', loading: false });
+const posCount = computed(() => (livePrompt.value.positive || '').length);
+const negCount = computed(() => (livePrompt.value.negative || '').length);
+let promptSeq = 0;
+let promptTimer = null;
+
+async function refreshPrompt() {
+  if (!state.project) return;
+  const seq = ++promptSeq;
+  livePrompt.value = { ...livePrompt.value, loading: true, error: '' };
+  try {
+    const plain = JSON.parse(JSON.stringify(state.project));
+    const r = await cc.prompt.preview({ project: plain });
+    if (seq !== promptSeq) return;
+    if (!r || !r.ok) {
+      livePrompt.value = { ...livePrompt.value, loading: false, error: (r && r.message) || '未知错误' };
+      return;
+    }
+    livePrompt.value = {
+      positive: r.positive || '',
+      negative: r.negative || '',
+      scheme: r.scheme || '',
+      schemeText: r.scheme === 'h3' ? 'MiniMax H3 Image' : r.scheme === 'sd15' ? 'SD1.5 + ControlNet' : '',
+      error: '',
+      loading: false
+    };
+  } catch (e) {
+    if (seq === promptSeq) livePrompt.value = { ...livePrompt.value, loading: false, error: (e && e.message) || String(e) };
+  }
+}
+
+// 参数（工程数据）任何变化时自动刷新实时提示词
+watch(
+  () => state.project,
+  () => {
+    clearTimeout(promptTimer);
+    promptTimer = setTimeout(refreshPrompt, 120);
+  },
+  { deep: true }
+);
+onUnmounted(() => clearTimeout(promptTimer));
+
+function openPrompt() {
+  promptOpen.value = true;
+  refreshPrompt();
+}
+
 async function copyPrompt(text) {
   if (!text) return;
   await cc.app.copyText(text);
@@ -298,9 +348,6 @@ function onKey(e) {
   }
 }
 onMounted(() => window.addEventListener('keydown', onKey));
-watch(previewRel, () => {
-  promptOpen.value = false;
-});
 
 const previewVer = computed(() => `${state.history.length}-${previewRel.value}`);
 
@@ -737,12 +784,83 @@ function openHistory() {
   font-weight: 600;
   color: #e7e7e7;
 }
-.pv-sub {
-  font-size: 11.5px;
+.pv-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 19px;
+  padding: 0 7px;
+  border: 1px solid rgba(63, 185, 80, 0.45);
+  border-radius: 2px;
+  background: rgba(63, 185, 80, 0.1);
+  color: #6fc37a;
+  font-size: 10.5px;
+  letter-spacing: 0.3px;
+}
+.pv-live i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #3fb950;
+  animation: pvLiveDot 1.6s ease-in-out infinite;
+}
+@keyframes pvLiveDot {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.pv-scheme {
+  font-size: 11px;
   color: var(--text-3);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+.pv-tip {
+  font-size: 11.5px;
+  color: #8b8b8b;
+  line-height: 1.6;
+}
+.pv-err {
+  padding: 9px 12px;
+  border: 1px solid rgba(241, 76, 76, 0.45);
+  background: var(--err-soft);
+  color: #e0a6a1;
+  font-size: 12px;
+  border-radius: 2px;
+  word-break: break-all;
+}
+.pv-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 2px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.pv-spin {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  border-top-color: var(--link);
+  animation: glSpin 0.8s linear infinite;
+  flex: none;
+}
+.pv-count {
+  font-weight: 400;
+  color: var(--text-3);
+  margin-left: 4px;
+}
+.pv-none {
+  padding: 10px 12px;
+  border: 1px dashed #3c3c3c;
+  border-radius: 2px;
+  font-size: 11.5px;
+  color: #858585;
+  line-height: 1.65;
 }
 .pv-close {
   width: 26px;
@@ -808,12 +926,10 @@ function openHistory() {
   border-radius: 2px;
   font-family: var(--mono);
   font-size: 12px;
-  line-height: 1.7;
+  line-height: 1.75;
   white-space: pre-wrap;
-  word-break: break-all;
+  word-break: break-word;
   user-select: text;
-  max-height: 30vh;
-  overflow-y: auto;
 }
 .pv-text.pos {
   background: rgba(63, 185, 80, 0.08);

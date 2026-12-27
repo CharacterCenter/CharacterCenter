@@ -52,6 +52,9 @@ const api = {
     uploads: (projectId, categoryKey) => ipcRenderer.invoke('presets:uploads', { projectId, categoryKey }),
     pickUpload: (projectId, categoryKey) => ipcRenderer.invoke('presets:pickUpload', { projectId, categoryKey })
   },
+  prompt: {
+    preview: (payload) => ipcRenderer.invoke('prompt:preview', payload)
+  },
   generate: {
     start: (projectId) => ipcRenderer.invoke('generate:start', projectId),
     onEvent: (cb) => {
