@@ -427,7 +427,7 @@ function registerIpc() {
 /* =============================== 启动 =============================== */
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
-  // 预设仓库下载走 Electron 网络栈：自动遵循系统代理（如 Clash/VPN），避免 GitHub 直连不通
+  // 预设仓库下载使用 Electron 标准网络栈（跟随操作系统网络设置，软件内不做任何代理配置）
   presetRepo.setFetcher(async (url, { timeout = 30000, headers = {} } = {}) => {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeout);

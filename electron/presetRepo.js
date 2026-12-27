@@ -9,7 +9,7 @@
  * 也兼容把上述内容放在仓库的 predefined/ 或 presets/ 子目录中。
  *
  * 支持 GitHub / Gitee / GitLab 的仓库主页地址，直接下载源码归档（tar.gz）解压后同步到本地。
- * 在 Electron 主进程中通过 setFetcher 注入基于 net 模块的下载器（会遵循系统代理）；
+ * 在 Electron 主进程中通过 setFetcher 注入基于 net 模块的标准下载器（跟随操作系统网络设置，软件不配置代理）；
  * 独立运行（node 脚本/测试）时回退到内置的 Node https 实现。
  */
 const fs = require('fs');
@@ -57,7 +57,7 @@ function normalizeRepoUrl(input) {
 /* ---------------- HTTP ---------------- */
 let customFetcher = null; // 由主进程注入：() => ({ status, headers, body: Buffer })
 
-/** 注入下载实现（Electron 主进程用 net.fetch，自动遵循系统代理设置） */
+/** 注入下载实现（Electron 主进程用 net.fetch，跟随操作系统网络设置） */
 function setFetcher(fn) {
   customFetcher = typeof fn === 'function' ? fn : null;
 }
