@@ -49,14 +49,29 @@
       </div>
 
       <div class="frame">
+        <!-- 生成中：清空预览图，显示加载动画 -->
+        <div v-if="state.generating" class="gen-loading">
+          <div class="gl-vis">
+            <span class="gl-ring"></span>
+            <span class="gl-ring r2"></span>
+            <svg class="gl-star" width="26" height="26" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3">
+              <path d="M8 1.8l1.6 3.9 4 .4-3 2.7.9 3.9L8 10.6l-3.5 2.1.9-3.9-3-2.7 4-.4z" stroke-linejoin="round" />
+            </svg>
+          </div>
+          <div class="gl-title">正在生成角色图…</div>
+          <div class="gl-sub">{{ state.job.phase || '准备中…' }} · <span class="mono">{{ state.job.percent }}%</span></div>
+          <div class="gl-track"><i :style="{ width: state.job.percent + '%' }"></i></div>
+        </div>
+
         <img
-          v-if="previewRel && !imgBroken"
+          v-else-if="previewRel && !imgBroken"
           class="preview-img"
-          :class="{ dim: state.generating }"
           :src="cc.fileUrl(previewRel, previewVer)"
           :alt="state.project.角色名"
+          @load="onImgLoad"
           @error="imgBroken = true"
         />
+
         <div v-else class="empty" :class="{ failed: !!state.genError }">
           <template v-if="state.genError">
             <div class="err-ico">!</div>
@@ -75,7 +90,7 @@
           </template>
         </div>
 
-        <div class="float tr" v-if="previewRel && !imgBroken">
+        <div class="float tr" v-if="previewRel && !imgBroken && !state.generating">
           <button class="fbtn" @click="exportCurrentImage">
             <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
               <path d="M8 2.5v7.5M5 7.2L8 10.2l3-3M2.8 11.6v1.6a1 1 0 0 0 1 1h8.4a1 1 0 0 0 1-1v-1.6" stroke-linecap="round" stroke-linejoin="round" />
@@ -83,7 +98,33 @@
             导出当前图片
           </button>
         </div>
-        <div v-if="state.generating" class="scan"></div>
+      </div>
+
+      <div class="img-meta">
+        <template v-if="hasPreview && !state.generating">
+          <span class="im-item" v-if="dims">
+            <span class="im-k">尺寸</span>
+            <span class="im-v mono">{{ dims.w }} × {{ dims.h }} px</span>
+          </span>
+          <span class="im-item" v-if="dims">
+            <span class="im-k">高宽比</span>
+            <span class="im-v mono">{{ ratioText }}</span>
+          </span>
+          <span class="im-item">
+            <span class="im-k">耗时</span>
+            <span class="im-v mono">{{ curDur || '未记录' }}</span>
+          </span>
+          <span class="bar-spacer"></span>
+          <button class="fbtn" :disabled="!curPrompts.pos && !curPrompts.neg" @click="promptOpen = true">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
+              <path d="M5.5 4.2L1.8 8l3.7 3.8M10.5 4.2L14.2 8l-3.7 3.8" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            浏览提示词
+          </button>
+        </template>
+        <template v-else>
+          <span class="im-idle">{{ state.generating ? '正在生成新预览图…' : '尚未生成预览图' }}</span>
+        </template>
       </div>
 
       <div class="progress-wrap">
@@ -146,12 +187,46 @@
         </div>
       </div>
     </aside>
+
+    <!-- 提示词浏览弹窗 -->
+    <div v-if="promptOpen" class="pv-overlay" @click.self="promptOpen = false">
+      <div class="pv-dialog" role="dialog">
+        <div class="pv-head">
+          <div class="pv-title">提示词</div>
+          <span class="pv-sub mono" v-if="currentRecord">
+            {{ currentRecord.时间 }}<template v-if="curDur"> · 耗时 {{ curDur }}</template>
+          </span>
+          <span class="bar-spacer"></span>
+          <button class="pv-close" title="关闭" @click="promptOpen = false">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+              <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" />
+            </svg>
+          </button>
+        </div>
+        <div class="pv-body">
+          <div class="pv-sec">
+            <div class="pv-label">
+              <span>正向提示词</span>
+              <button class="pv-copy" :disabled="!curPrompts.pos" @click="copyPrompt(curPrompts.pos)">复制</button>
+            </div>
+            <pre class="pv-text pos">{{ curPrompts.pos || '（该记录未保存提示词）' }}</pre>
+          </div>
+          <div class="pv-sec">
+            <div class="pv-label">
+              <span>负向提示词</span>
+              <button class="pv-copy" :disabled="!curPrompts.neg" @click="copyPrompt(curPrompts.neg)">复制</button>
+            </div>
+            <pre class="pv-text neg">{{ curPrompts.neg || '（无负向提示词）' }}</pre>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { computed, ref, watch, onUnmounted } from 'vue';
-import { state, dirty, previewRel, generate, go, exportCurrentImage, setOutputPreset, startEdit } from '../store';
+import { computed, ref, watch, onUnmounted, onMounted } from 'vue';
+import { state, dirty, previewRel, generate, go, exportCurrentImage, setOutputPreset, startEdit, notify } from '../store';
 import { TYPE_TEXT, valueText } from '../lib/params';
 import ParamList from '../components/ParamList.vue';
 import ParamConfig from '../components/ParamConfig.vue';
@@ -167,8 +242,64 @@ const outType = computed(() => (state.project && state.project.输出选择) || 
 // 顶部栏动作选择：点击后在右侧侧边栏用参数修改页选择（带姿势参考图预览）
 const poseText = computed(() => valueText(state.project, state.presets, 'pose'));
 
+// 当前预览图的实际像素尺寸（高宽比）
+const dims = ref(null);
+function onImgLoad(e) {
+  const img = e.target;
+  if (img && img.naturalWidth && img.naturalHeight) dims.value = { w: img.naturalWidth, h: img.naturalHeight };
+}
+function gcd(a, b) {
+  while (b) {
+    const t = a % b;
+    a = b;
+    b = t;
+  }
+  return a || 1;
+}
+const ratioText = computed(() => {
+  if (!dims.value) return '';
+  const { w, h } = dims.value;
+  const g = gcd(w, h);
+  const rw = Math.round(w / g);
+  const rh = Math.round(h / g);
+  if (rw > 40 || rh > 40) return `${(w / h).toFixed(2)} : 1`;
+  return `${rw}:${rh}`;
+});
+
 watch(previewRel, () => {
   imgBroken.value = false;
+  dims.value = null;
+});
+
+const hasPreview = computed(() => !!previewRel.value && !imgBroken.value);
+
+// 当前预览图对应的历史记录（用于取耗时与提示词）
+const currentRecord = computed(() => {
+  const rel = previewRel.value;
+  if (!rel) return null;
+  return state.history.find((h) => h.图片 === rel) || null;
+});
+const curDur = computed(() => (currentRecord.value && currentRecord.value.耗时) || '');
+const curPrompts = computed(() => {
+  const p = currentRecord.value && currentRecord.value.数据 && currentRecord.value.数据.提示词;
+  return { pos: (p && p.正向提示词) || '', neg: (p && p.负向提示词) || '' };
+});
+
+// 浏览提示词弹窗
+const promptOpen = ref(false);
+async function copyPrompt(text) {
+  if (!text) return;
+  await cc.app.copyText(text);
+  notify('已复制到剪贴板', 'success');
+}
+function onKey(e) {
+  if (e.key === 'Escape' && promptOpen.value) {
+    promptOpen.value = false;
+  }
+}
+onMounted(() => window.addEventListener('keydown', onKey));
+watch(previewRel, () => {
+  promptOpen.value = false;
 });
 
 const previewVer = computed(() => `${state.history.length}-${previewRel.value}`);
@@ -206,7 +337,10 @@ watch(
   },
   { immediate: true }
 );
-onUnmounted(() => clearInterval(tick));
+onUnmounted(() => {
+  clearInterval(tick);
+  window.removeEventListener('keydown', onKey);
+});
 
 function fmtElapsed(ms) {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -350,11 +484,133 @@ function openHistory() {
   object-fit: contain;
   border-radius: 2px;
   display: block;
-  transition: opacity 0.2s, filter 0.2s;
 }
-.preview-img.dim {
-  opacity: 0.72;
-  filter: saturate(0.85);
+
+/* 生成中的加载动画 */
+.gen-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  color: #8a8a8a;
+  padding: 20px;
+  width: 100%;
+  max-width: 360px;
+}
+.gl-vis {
+  position: relative;
+  width: 76px;
+  height: 76px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--link);
+  margin-bottom: 4px;
+}
+.gl-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid #343537;
+  border-top-color: var(--accent);
+  animation: glSpin 1.1s linear infinite;
+}
+.gl-ring.r2 {
+  inset: 11px;
+  border-color: #2c2c2e;
+  border-bottom-color: var(--link);
+  animation: glSpin 1.6s linear infinite reverse;
+}
+.gl-star {
+  animation: glPulse 1.4s ease-in-out infinite;
+}
+.gl-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #d7d7d7;
+  letter-spacing: 0.3px;
+}
+.gl-sub {
+  font-size: 12px;
+  color: var(--text-3);
+}
+.gl-sub .mono {
+  color: var(--link);
+}
+.gl-track {
+  width: 220px;
+  max-width: 100%;
+  height: 4px;
+  background: #2d2d30;
+  overflow: hidden;
+}
+.gl-track i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.35s ease;
+}
+@keyframes glSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes glPulse {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+/* 预览图下方信息条 */
+.img-meta {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 34px;
+  padding: 0 8px 0 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: 3px;
+  background: #252526;
+  overflow: hidden;
+}
+.im-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  flex: none;
+}
+.im-k {
+  font-size: 11px;
+  color: var(--text-3);
+}
+.im-v {
+  font-size: 11.5px;
+  color: #d0d0d0;
+}
+.im-idle {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.img-meta .fbtn {
+  height: 24px;
+  flex: none;
+}
+.img-meta .fbtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.img-meta .fbtn:disabled:hover {
+  background: #252526;
+  border-color: #454545;
+  color: #cccccc;
 }
 .empty {
   display: flex;
@@ -443,22 +699,138 @@ function openHistory() {
   justify-content: center;
 }
 
-.scan {
-  position: absolute;
+/* 提示词浏览弹窗 */
+.pv-overlay {
+  position: fixed;
   inset: 0;
-  pointer-events: none;
-  background: linear-gradient(180deg, transparent 0%, rgba(0, 120, 212, 0.12) 50%, transparent 100%);
-  background-size: 100% 42%;
-  background-repeat: no-repeat;
-  animation: scan 2.6s linear infinite;
-  z-index: 2;
+  z-index: 150;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: pvFade 0.12s ease;
 }
-@keyframes scan {
-  0% {
-    background-position: 0 -60%;
+.pv-dialog {
+  width: 760px;
+  max-width: calc(100vw - 64px);
+  max-height: calc(100vh - 120px);
+  display: flex;
+  flex-direction: column;
+  background: #252526;
+  border: 1px solid #454545;
+  border-radius: 4px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+.pv-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 42px;
+  padding: 0 8px 0 16px;
+  background: #2d2d30;
+  border-bottom: 1px solid #3c3c3c;
+}
+.pv-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #e7e7e7;
+}
+.pv-sub {
+  font-size: 11.5px;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pv-close {
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.pv-close:hover {
+  background: #3a3a3a;
+  border-color: #4a4a4a;
+  color: #fff;
+}
+.pv-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.pv-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.pv-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  color: #9a9a9a;
+}
+.pv-copy {
+  height: 22px;
+  padding: 0 9px;
+  border: 1px solid #3c3c3c;
+  border-radius: 2px;
+  background: #2d2d30;
+  color: var(--text-2);
+  font-size: 11px;
+  cursor: pointer;
+}
+.pv-copy:hover:not(:disabled) {
+  background: #37373d;
+  color: #fff;
+}
+.pv-copy:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.pv-text {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 2px;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-all;
+  user-select: text;
+  max-height: 30vh;
+  overflow-y: auto;
+}
+.pv-text.pos {
+  background: rgba(63, 185, 80, 0.08);
+  border: 1px solid rgba(63, 185, 80, 0.25);
+  color: #b6d7b9;
+}
+.pv-text.neg {
+  background: rgba(241, 76, 76, 0.07);
+  border: 1px solid rgba(241, 76, 76, 0.25);
+  color: #d9aeaa;
+}
+@keyframes pvFade {
+  from {
+    opacity: 0;
   }
-  100% {
-    background-position: 0 160%;
+  to {
+    opacity: 1;
   }
 }
 
