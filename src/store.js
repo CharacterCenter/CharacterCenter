@@ -427,6 +427,16 @@ export async function removePreset(payload) {
   return false;
 }
 
+/** 从预设仓库拉取并同步到本地（成功后刷新设置里的仓库地址与本地预设列表） */
+export async function pullPresetRepo(url) {
+  const r = await cc.presets.pull(url);
+  if (r.ok) {
+    state.settings = await cc.settings.get();
+    await refreshPresets();
+  }
+  return r;
+}
+
 /* =============================== 小工具 =============================== */
 export function paramDraft(key) {
   if (!state.project) return { 类型: '无', 项: '', 微调: '' };

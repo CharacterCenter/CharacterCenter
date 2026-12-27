@@ -67,6 +67,13 @@
               <span class="ni-sub">可留空</span>
             </span>
           </button>
+          <button class="nav-item" :class="{ active: sec === 'presetRepo' }" @click="sec = 'presetRepo'">
+            <span class="ni-main">
+              ⑦ 预设仓库
+              <span class="ni-sub">拉取更新内置预设</span>
+            </span>
+            <span class="ni-pill" :class="repoPill.cls">{{ repoPill.text }}</span>
+          </button>
         </div>
 
         <div class="nav-status">
@@ -438,7 +445,7 @@
         </template>
 
         <!-- ⑥ 附加提示词 -->
-        <template v-else>
+        <template v-else-if="sec === 'prompt'">
           <section class="panel">
             <h2 class="p-title">⑥ 附加提示词（可留空）</h2>
             <p class="p">
@@ -456,6 +463,76 @@
               <label>附加负向提示词（仅 SD1.5 方案生效）</label>
               <textarea class="textarea" v-model="form.prompt.extraNegative" rows="3" placeholder="例如：logo, extra arms, bad proportions"></textarea>
               <div class="hint">用于 SD1.5：写出你不想在画面里出现的东西。MiniMax H3 Image 没有负面提示词，这里的内容会被忽略；要避免的内容请写进正向提示词。</div>
+            </div>
+          </section>
+        </template>
+
+        <!-- ⑦ 预设仓库 -->
+        <template v-else-if="sec === 'presetRepo'">
+          <section class="panel">
+            <div class="p-head">
+              <h2 class="p-title">⑦ 预设仓库（内置预设在线上统一更新）</h2>
+              <span class="p-state" :class="repoPill.cls">{{ repoPill.text }}</span>
+            </div>
+            <p class="p">
+              头饰、发型、脸、服装、动作等内置预设参考图统一存放在远程预设仓库。设置仓库地址后点击「拉取预设」，软件会下载仓库里最新的
+              <span class="mono">manifest.json</span> 与预设图片并同步到本地，预设管理、提示词与生成流程会立即使用更新后的版本，无需重装软件。
+            </p>
+          </section>
+
+          <section class="panel">
+            <div class="field">
+              <label>预设仓库 URL</label>
+              <input
+                class="input"
+                v-model.trim="form.presets.repoUrl"
+                placeholder="https://github.com/CharacterCenter/CharacterCenter-Preset"
+                spellcheck="false"
+              />
+              <div class="hint">
+                支持 GitHub / Gitee / GitLab 的仓库主页地址，例如
+                <span class="mono">https://github.com/CharacterCenter/CharacterCenter-Preset</span>。仓库根目录需包含
+                <span class="mono">manifest.json</span> 以及 <span class="mono">person/</span>、<span class="mono">cg/</span>
+                预设文件夹（结构与本地 predefined 目录一致；也兼容放在 predefined/ 子目录下的仓库）。
+              </div>
+            </div>
+            <div class="test-row">
+              <button class="btn primary" :disabled="pulling" @click="pullRepo">
+                <i v-if="pulling" class="spin"></i>
+                {{ pulling ? '正在拉取…' : '拉取预设' }}
+              </button>
+              <button class="btn" :disabled="pulling" @click="cc.presets.openFolder()">打开本地预设文件夹</button>
+              <div v-if="pullResult" class="test-result" :class="{ ok: pullResult.ok, bad: !pullResult.ok }">
+                <span class="dot" :class="pullResult.ok ? 'ok' : 'bad'"></span>
+                {{ pullResult.text }}
+              </div>
+            </div>
+
+            <div class="repo-status">
+              <template v-if="repoSource">
+                <div class="rs-row">
+                  <span class="rs-k">最近拉取</span>
+                  <span class="rs-v mono">{{ repoSource.pulledAt }}</span>
+                </div>
+                <div class="rs-row">
+                  <span class="rs-k">仓库版本</span>
+                  <span class="rs-v mono">
+                    {{ repoSource.revision || '未标注' }}<template v-if="repoSource.branch"> · {{ repoSource.branch }} 分支</template>
+                  </span>
+                </div>
+                <div class="rs-row">
+                  <span class="rs-k">已同步预设</span>
+                  <span class="rs-v">
+                    {{ repoCountText }}<template v-if="repoSource.url"> · <span class="mono">{{ repoSource.url }}</span></template>
+                  </span>
+                </div>
+              </template>
+              <div v-else class="rs-empty">
+                尚未从仓库拉取过，当前使用随软件附带的内置预设。填好仓库地址后点「拉取预设」即可同步最新版本。
+              </div>
+              <div class="hint">
+                拉取只更新仓库里的预设：仓库中已删除的旧预设会被清理，你自己导入的本地预设不会受影响；地址填错或网络不通时本地预设保持原样。
+              </div>
             </div>
           </section>
         </template>
@@ -489,7 +566,7 @@
 
 <script setup>
 import { reactive, ref, onMounted, computed, watch, nextTick } from 'vue';
-import { state, back, saveSettings, notify } from '../store';
+import { state, back, saveSettings, notify, pullPresetRepo } from '../store';
 
 const cc = window.cc;
 const form = ref(null);
@@ -503,7 +580,8 @@ const SECTIONS = [
   { key: 'h3', label: '③ MiniMax H3 Image' },
   { key: 'sd15', label: '④ SD1.5 + ControlNet' },
   { key: 'sampler', label: '⑤ SD1.5 生成参数' },
-  { key: 'prompt', label: '⑥ 附加提示词' }
+  { key: 'prompt', label: '⑥ 附加提示词' },
+  { key: 'presetRepo', label: '⑦ 预设仓库' }
 ];
 const sec = ref('start');
 const contentEl = ref(null);
@@ -566,6 +644,8 @@ function clone() {
   const src = JSON.parse(JSON.stringify(state.settings));
   if (!src.engine) src.engine = { scheme: 'auto', h3: {} };
   if (!src.engine.h3) src.engine.h3 = {};
+  if (!src.presets) src.presets = {};
+  if (src.presets.repoUrl === undefined) src.presets.repoUrl = 'https://github.com/CharacterCenter/CharacterCenter-Preset';
   form.value = src;
 }
 clone();
@@ -606,6 +686,66 @@ function checklist(list, current) {
   if (current && !arr.includes(current)) arr.unshift(current);
   if (!arr.length) arr.push(current || '');
   return arr.filter((x) => x !== '');
+}
+
+/* ---- ⑦ 预设仓库 ---- */
+const pulling = ref(false);
+const pullResult = ref(null);
+const repoStatus = ref(null);
+const repoSource = computed(() => (repoStatus.value && repoStatus.value.source) || null);
+const repoPill = computed(() => {
+  if (pulling.value) return { text: '拉取中', cls: '' };
+  if (repoSource.value && repoSource.value.pulledAt) return { text: '已拉取', cls: 'ok' };
+  return { text: '未拉取', cls: '' };
+});
+const repoCountText = computed(() => {
+  const s = repoSource.value;
+  if (!s) return '';
+  const c = s.counts || {};
+  const p = Number(c.person) || 0;
+  const g = Number(c.cg) || 0;
+  return `共 ${p + g} 项（person ${p} · cg ${g}）`;
+});
+
+async function loadRepoStatus() {
+  try {
+    repoStatus.value = await cc.presets.repoStatus();
+  } catch (e) {
+    repoStatus.value = null;
+  }
+}
+
+async function pullRepo() {
+  if (pulling.value) return;
+  const url = String((form.value.presets && form.value.presets.repoUrl) || '').trim();
+  if (!url) {
+    notify('请先填写预设仓库地址', 'error');
+    return;
+  }
+  pulling.value = true;
+  pullResult.value = null;
+  try {
+    const r = await pullPresetRepo(url);
+    if (r && r.ok) {
+      form.value.presets.repoUrl = r.url || url;
+      pullResult.value = {
+        ok: true,
+        text: `拉取完成：新增 ${r.added} 项、更新 ${r.updated} 项、清理 ${r.removed} 项，当前共 ${r.total} 项预设`
+      };
+      notify(`预设已更新（共 ${r.total} 项）`, 'success');
+      await loadRepoStatus();
+    } else {
+      const msg = (r && r.message) || '拉取失败';
+      pullResult.value = { ok: false, text: msg };
+      notify('拉取失败：' + msg, 'error');
+    }
+  } catch (e) {
+    const msg = (e && e.message) || String(e);
+    pullResult.value = { ok: false, text: msg };
+    notify('拉取失败：' + msg, 'error');
+  } finally {
+    pulling.value = false;
+  }
 }
 
 async function fetchModels(cfg) {
@@ -663,6 +803,7 @@ function reset() {
 
 onMounted(() => {
   testConnection().catch(() => {});
+  loadRepoStatus().catch(() => {});
 });
 </script>
 
@@ -1084,6 +1225,38 @@ onMounted(() => {
   background: #1f1f1f;
   color: var(--text-3);
   font-size: 12px;
+}
+.repo-status {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.rs-row {
+  display: flex;
+  gap: 12px;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.rs-k {
+  flex: none;
+  width: 74px;
+  color: var(--text-3);
+}
+.rs-v {
+  color: #d0d0d0;
+  word-break: break-all;
+}
+.rs-empty {
+  padding: 9px 11px;
+  border: 1px dashed #3f3f3f;
+  border-radius: 2px;
+  background: #202021;
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.75;
 }
 .scheme-list {
   display: flex;

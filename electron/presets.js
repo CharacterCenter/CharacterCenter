@@ -116,6 +116,231 @@ function mergeBundledManifest() {
   writeManifest(m);
 }
 
+function fmtTime(d) {
+  const t = d instanceof Date ? d : new Date(d);
+  const pad = (n) => String(n).padStart(2, '0');
+  return (
+    t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate()) + ' ' +
+    pad(t.getHours()) + ':' + pad(t.getMinutes()) + ':' + pad(t.getSeconds())
+  );
+}
+
+function normRelFile(f) {
+  return String(f || '').replace(/\\/g, '/').replace(/^\.\//, '').replace(/^\/+/, '');
+}
+
+/**
+ * 将预设仓库（已下载并解压）里的预设同步到本地 predefined：
+ * - 仓库登记的预设图片与条目覆盖更新到本地（保留本地原有的 id，避免工程里已选的引用失效）
+ * - 仓库里已删除、且上次由仓库同步进来的条目与图片会被清理
+ * - 用户自己导入的预设（不在仓库清单里）原样保留
+ */
+function applyRepoPresets({ repoRoot, manifest, meta }) {
+  const m = loadManifest();
+  const prevSource = m.presetSource || {};
+  const prevFiles = new Set((prevSource.files || []).map(normRelFile));
+  const remote = { person: {}, cg: {} };
+  const remoteFiles = new Set();
+  let skipped = 0;
+
+  for (const t of ['person', 'cg']) {
+    const srcTypes = (manifest.types && manifest.types[t]) || {};
+    const typeRoot = path.resolve(repoRoot, t);
+    for (const key of Object.keys(srcTypes)) {
+      const arr = Array.isArray(srcTypes[key]) ? srcTypes[key] : [];
+      const list = [];
+      for (const e of arr) {
+        if (!e || typeof e !== 'object') continue;
+        const rel = normRelFile(e.file);
+        if (!rel || rel.split('/').includes('..')) {
+          skipped++;
+          continue;
+        }
+        const srcAbs = path.resolve(typeRoot, rel);
+        if (!srcAbs.startsWith(typeRoot + path.sep)) {
+          skipped++;
+          continue;
+        }
+        let okFile = false;
+        try {
+          okFile = fs.existsSync(srcAbs) && fs.statSync(srcAbs).isFile();
+        } catch (err) {
+          okFile = false;
+        }
+        if (!okFile) {
+          skipped++;
+          continue;
+        }
+        list.push({
+          id: String(e.id || rel),
+          name: String(e.name || path.basename(rel, path.extname(rel))),
+          tags: typeof e.tags === 'string' ? e.tags : '',
+          file: rel
+        });
+        remoteFiles.add(`${t}/${rel}`);
+      }
+      remote[t][key] = list;
+    }
+  }
+
+  if (!remoteFiles.size) {
+    throw new Error('预设仓库里还没有可用的预设（manifest.json 为空，或登记的图片文件在仓库里都不存在）');
+  }
+
+  // 同步前备份本地 manifest，便于出问题时排查恢复
+  try {
+    fs.writeFileSync(path.join(predefinedDir(), '.manifest-before-pull.json'), JSON.stringify(m, null, 2), 'utf8');
+  } catch (e) {
+    /* ignore */
+  }
+
+  let added = 0;
+  let updated = 0;
+  let removed = 0;
+  let copied = 0;
+  const counts = { person: 0, cg: 0 };
+
+  for (const t of ['person', 'cg']) {
+    if (!m.types[t]) m.types[t] = {};
+    const localTypes = m.types[t];
+    const keys = new Set([...Object.keys(localTypes), ...Object.keys(remote[t])]);
+    for (const key of keys) {
+      const localList = Array.isArray(localTypes[key]) ? localTypes[key] : [];
+      const remoteList = remote[t][key] || [];
+      const remoteMap = new Map(remoteList.map((r) => [r.file, r]));
+      const next = [];
+      const handled = new Set();
+
+      for (const le of localList) {
+        if (!le || typeof le !== 'object') continue;
+        const nf = normRelFile(le.file);
+        const r = remoteMap.get(nf);
+        if (r) {
+          const merged = {
+            id: String(le.id || r.id),
+            name: r.name || le.name || '',
+            tags: r.tags,
+            file: nf
+          };
+          if (
+            String(le.id || '') !== merged.id ||
+            (le.name || '') !== merged.name ||
+            (le.tags || '') !== merged.tags ||
+            normRelFile(le.file) !== merged.file
+          ) {
+            updated++;
+          }
+          next.push(merged);
+          handled.add(nf);
+          counts[t]++;
+        } else if (prevFiles.has(`${t}/${nf}`)) {
+          // 上次由仓库同步进来的预设，仓库里已移除 → 丢弃（文件在下面统一清理）
+        } else {
+          // 用户自建预设 → 保留
+          next.push(le);
+        }
+      }
+
+      for (const r of remoteList) {
+        if (handled.has(r.file)) continue;
+        let id = r.id;
+        if (next.some((x) => String(x.id) === id)) {
+          let i = 2;
+          while (next.some((x) => String(x.id) === `${id}_${i}`)) i++;
+          id = `${id}_${i}`;
+        }
+        next.push({ id, name: r.name, tags: r.tags, file: r.file });
+        added++;
+        handled.add(r.file);
+        counts[t]++;
+      }
+
+      if (next.length) localTypes[key] = next;
+      else delete localTypes[key];
+    }
+  }
+
+  // 复制仓库里的预设图片到本地（覆盖旧图）
+  for (const t of ['person', 'cg']) {
+    for (const list of Object.values(remote[t])) {
+      for (const e of list || []) {
+        const src = path.join(repoRoot, t, e.file);
+        const dst = path.join(typeDir(t), e.file);
+        fs.mkdirSync(path.dirname(dst), { recursive: true });
+        fs.copyFileSync(src, dst);
+        copied++;
+      }
+    }
+  }
+
+  // 清理仓库中已移除的旧预设文件（只清理上次由仓库同步进来的文件，不碰用户自建文件）
+  const referenced = new Set();
+  for (const t of ['person', 'cg']) {
+    for (const list of Object.values(m.types[t] || {})) {
+      for (const e of list || []) {
+        if (e && e.file) referenced.add(`${t}/${normRelFile(e.file)}`);
+      }
+    }
+  }
+  const rootAbs = path.resolve(predefinedDir());
+  for (const relKey of prevFiles) {
+    if (remoteFiles.has(relKey)) continue;
+    if (referenced.has(relKey)) continue;
+    const parts = relKey.split('/');
+    const t = parts.shift();
+    if (t !== 'person' && t !== 'cg') continue;
+    const rel = parts.join('/');
+    if (!rel) continue;
+    const abs = path.resolve(typeDir(t), rel);
+    if (!abs.startsWith(rootAbs + path.sep)) continue;
+    try {
+      if (fs.existsSync(abs)) fs.unlinkSync(abs);
+    } catch (e) {
+      /* ignore */
+    }
+    removed++;
+  }
+
+  // 仓库里重新出现的预设：清掉之前的删除墓碑
+  if (Array.isArray(m.removed) && m.removed.length) {
+    m.removed = m.removed.filter((k) => !remoteFiles.has(normRelFile(k)));
+  }
+
+  const pulledAt = fmtTime(new Date());
+  m.presetSource = {
+    url: meta.url || '',
+    host: meta.host || '',
+    owner: meta.owner || '',
+    repo: meta.repo || '',
+    branch: meta.branch || '',
+    revision: String(manifest.revision || ''),
+    pulledAt,
+    files: [...remoteFiles].sort(),
+    counts
+  };
+  writeManifest(m);
+
+  return {
+    ok: true,
+    added,
+    updated,
+    removed,
+    skipped,
+    copied,
+    total: remoteFiles.size,
+    counts,
+    revision: m.presetSource.revision,
+    pulledAt,
+    source: m.presetSource
+  };
+}
+
+/** 最近一次从仓库拉取的信息（没有拉取过返回 null） */
+function getRepoStatus() {
+  const m = loadManifest();
+  return m.presetSource ? JSON.parse(JSON.stringify(m.presetSource)) : null;
+}
+
 function init(context) {
   ctx = context;
   fs.mkdirSync(predefinedDir(), { recursive: true });
@@ -256,7 +481,9 @@ function removePreset({ type, categoryKey, id }) {
   if (abs.startsWith(root) && fs.existsSync(abs)) fs.unlinkSync(abs);
   // 若删除的是内置默认预设，记录墓碑，避免下次启动时被内置资源重新补回
   const relKey = `${t}/${String(file).replace(/\\/g, '/')}`;
-  if (ctx.bundledDir && fs.existsSync(path.join(ctx.bundledDir, relKey))) {
+  const remoteSet = new Set((m.presetSource && m.presetSource.files) || []);
+  const fromBundle = ctx.bundledDir && fs.existsSync(path.join(ctx.bundledDir, relKey));
+  if (fromBundle || remoteSet.has(relKey)) {
     if (!Array.isArray(m.removed)) m.removed = [];
     if (!m.removed.includes(relKey)) m.removed.push(relKey);
   }
@@ -272,5 +499,7 @@ module.exports = {
   resolvePreset,
   addPreset,
   updatePreset,
-  removePreset
+  removePreset,
+  applyRepoPresets,
+  getRepoStatus
 };

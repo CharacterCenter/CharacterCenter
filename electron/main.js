@@ -7,6 +7,7 @@ const { pathToFileURL } = require('url');
 
 const data = require('./data');
 const presets = require('./presets');
+const presetRepo = require('./presetRepo');
 const comfy = require('./comfy');
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL || '';
@@ -267,6 +268,30 @@ function registerIpc() {
       return { ok: true };
     } catch (e) {
       return { ok: false, message: e.message };
+    }
+  });
+
+  /* ---- 预设仓库（远程拉取更新） ---- */
+  ipcMain.handle('presets:repoStatus', () => {
+    const s = data.readSettings();
+    return {
+      repoUrl: (s.presets && s.presets.repoUrl) || presetRepo.DEFAULT_REPO_URL,
+      source: presets.getRepoStatus()
+    };
+  });
+
+  ipcMain.handle('presets:pull', async (_e, payload) => {
+    try {
+      const raw = payload && typeof payload === 'object' ? payload.url : payload;
+      const url = presetRepo.normalizeRepoUrl(raw);
+      if (!url) {
+        return { ok: false, message: '预设仓库地址格式不正确，请填写类似 https://github.com/CharacterCenter/CharacterCenter-Preset 的地址' };
+      }
+      const r = await presetRepo.pull(url, presets);
+      data.writeSettings({ presets: { repoUrl: url } });
+      return { ok: true, url, ...r };
+    } catch (e) {
+      return { ok: false, message: (e && e.message) || String(e) };
     }
   });
 

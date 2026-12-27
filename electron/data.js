@@ -48,6 +48,10 @@ const DEFAULT_SETTINGS = {
   prompt: {
     extraPositive: '',
     extraNegative: ''
+  },
+  // 预设仓库：内置预设统一存放在远程仓库，可在设置页修改地址并拉取更新
+  presets: {
+    repoUrl: 'https://github.com/CharacterCenter/CharacterCenter-Preset'
   }
 };
 
@@ -138,6 +142,8 @@ function readSettings() {
   s.sampler.cfg = Number(s.sampler.cfg);
   s.model.poseStrength = Number(s.model.poseStrength);
   s.model.refStrength = Number(s.model.refStrength);
+  if (!s.presets || typeof s.presets !== 'object') s.presets = {};
+  if (!s.presets.repoUrl) s.presets.repoUrl = DEFAULT_SETTINGS.presets.repoUrl;
   return s;
 }
 

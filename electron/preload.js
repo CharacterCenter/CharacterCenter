@@ -49,6 +49,8 @@ const api = {
     update: (payload) => ipcRenderer.invoke('presets:update', payload),
     remove: (payload) => ipcRenderer.invoke('presets:remove', payload),
     openFolder: () => ipcRenderer.invoke('presets:openFolder'),
+    repoStatus: () => ipcRenderer.invoke('presets:repoStatus'),
+    pull: (url) => ipcRenderer.invoke('presets:pull', { url }),
     uploads: (projectId, categoryKey) => ipcRenderer.invoke('presets:uploads', { projectId, categoryKey }),
     pickUpload: (projectId, categoryKey) => ipcRenderer.invoke('presets:pickUpload', { projectId, categoryKey })
   },
