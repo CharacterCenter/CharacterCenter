@@ -10,6 +10,7 @@
         <SettingsView v-else-if="state.view === 'settings'" key="settings" />
         <PresetsView v-else-if="state.view === 'presets'" key="presets" />
         <ModelsView v-else-if="state.view === 'models'" key="models" />
+        <AboutView v-else-if="state.view === 'about'" key="about" />
       </Transition>
     </main>
     <Modal v-if="state.modal" />
@@ -28,6 +29,7 @@ import HistoryView from './views/HistoryView.vue';
 import SettingsView from './views/SettingsView.vue';
 import PresetsView from './views/PresetsView.vue';
 import ModelsView from './views/ModelsView.vue';
+import AboutView from './views/AboutView.vue';
 
 function onKey(e) {
   if (e.ctrlKey && e.key.toLowerCase() === 's') {

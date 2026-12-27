@@ -7,9 +7,10 @@
         <path d="M5.6 19c1-3.3 3.4-5 6.4-5s5.4 1.7 6.4 5z" fill="#fff" opacity="0.95" />
       </svg>
       <span class="brand-name">CharacterCenter</span>
+      <span class="brand-zh">角色中心</span>
       <template v-if="state.project">
         <span class="brand-sep">/</span>
-        <span class="brand-project ellipsis">{{ state.project.角色名 }}</span>
+        <span class="brand-project ellipsis">项目·{{ state.project.角色名 }}</span>
         <span class="save-dot" :class="{ dirty: dirty }" :title="dirty ? '有未保存的修改' : '已保存'"></span>
       </template>
     </div>
@@ -153,7 +154,7 @@ const menus = [
     ]
   },
   {
-    name: '软件',
+    name: '编辑',
     items: [
       { label: '设置', action: () => go('settings') },
       { label: '预设管理', action: () => go('presets') }
@@ -163,6 +164,12 @@ const menus = [
     name: '帮助',
     items: [
       { label: '新手帮助与模型文件', action: () => go('models') }
+    ]
+  },
+  {
+    name: '关于',
+    items: [
+      { label: '软件信息', action: () => go('about') }
     ]
   }
 ];
@@ -211,6 +218,12 @@ onBeforeUnmount(() => {
   font-weight: 600;
   letter-spacing: 0.1px;
   color: #cccccc;
+}
+.brand-zh {
+  font-size: 12px;
+  color: #8b8b8b;
+  letter-spacing: 0.3px;
+  margin-left: -2px;
 }
 .brand-sep {
   color: #5a5a5a;

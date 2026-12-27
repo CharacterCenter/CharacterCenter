@@ -89,7 +89,7 @@
                   </div>
                 </li>
               </ol>
-              <div class="guide-note">在软件里选哪个方案？打开顶部菜单「软件 → 设置 → 新手设置 → ② 生成方案」，保持默认的「自动（优先 MiniMax H3 Image）」即可，软件会自动使用已就绪的方案。</div>
+              <div class="guide-note">在软件里选哪个方案？打开顶部菜单「编辑 → 设置 → 新手设置 → ② 生成方案」，保持默认的「自动（优先 MiniMax H3 Image）」即可，软件会自动使用已就绪的方案。</div>
             </div>
 
             <div class="quick-jump">
@@ -245,7 +245,7 @@
             </div>
             <div class="faq-item">
               <div class="faq-q">跑不动、报显存不足怎么办？</div>
-              <div class="faq-a">H3 的文本编码器很大（Qwen3-VL 32B 量化版），加载时会自动在显存和内存之间调度，服务器内存建议 32GB 以上、显存 12GB 以上。仍不行就在「软件 → 设置 → 高级设置 → ③ MiniMax H3 Image」里把清晰度降到 1~2 MP，或改用 SD1.5 方案。</div>
+              <div class="faq-a">H3 的文本编码器很大（Qwen3-VL 32B 量化版），加载时会自动在显存和内存之间调度，服务器内存建议 32GB 以上、显存 12GB 以上。仍不行就在「编辑 → 设置 → 高级设置 → ③ MiniMax H3 Image」里把清晰度降到 1~2 MP，或改用 SD1.5 方案。</div>
             </div>
             <div class="faq-item">
               <div class="faq-q">这些模型文件从哪来？</div>
