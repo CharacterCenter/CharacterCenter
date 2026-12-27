@@ -48,6 +48,8 @@
       </Transition>
     </div>
 
+    <div class="win-notice" title="本软件为开源免费软件，请勿相信任何收费行为">本软件为开源免费软件，请勿相信任何收费行为</div>
+
     <div class="win-btns">
       <button class="win-btn" title="最小化" @click="win.minimize()">
         <svg width="11" height="11" viewBox="0 0 11 11"><path d="M1 5.5h9" stroke="currentColor" stroke-width="1.1" fill="none" /></svg>
@@ -371,6 +373,28 @@ onBeforeUnmount(() => {
 .toast-enter-from,
 .toast-leave-to {
   opacity: 0;
+}
+
+.win-notice {
+  flex: none;
+  padding: 0 14px 0 10px;
+  font-size: 11.5px;
+  letter-spacing: 0.2px;
+  color: #8f8f8f;
+  white-space: nowrap;
+  user-select: none;
+  -webkit-app-region: drag;
+}
+.win-notice::before {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: #4fc1ff;
+  vertical-align: 1px;
+  opacity: 0.8;
 }
 
 .win-btns {

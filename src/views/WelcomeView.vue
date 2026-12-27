@@ -256,8 +256,8 @@
           <div class="author-head">
             <div class="author-mark">CC</div>
             <div class="author-titles">
-              <div class="author-kicker">ABOUT THE AUTHOR</div>
-              <div class="author-title">关于作者</div>
+              <div class="author-kicker">AUTHOR &amp; SOFTWARE INFO</div>
+              <div class="author-title">软件作者及软件信息</div>
             </div>
           </div>
           <p class="author-desc">关注作者，获取软件更新与使用教程。</p>
