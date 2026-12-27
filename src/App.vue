@@ -11,6 +11,8 @@
         <PresetsView v-else-if="state.view === 'presets'" key="presets" />
         <ModelsView v-else-if="state.view === 'models'" key="models" />
         <AboutView v-else-if="state.view === 'about'" key="about" />
+        <PoseLibraryView v-else-if="state.view === 'poses'" key="poses" />
+        <PoseEditorView v-else-if="state.view === 'pose-edit'" key="pose-edit" />
       </Transition>
     </main>
     <Modal v-if="state.modal" />
@@ -30,6 +32,8 @@ import SettingsView from './views/SettingsView.vue';
 import PresetsView from './views/PresetsView.vue';
 import ModelsView from './views/ModelsView.vue';
 import AboutView from './views/AboutView.vue';
+import PoseLibraryView from './views/PoseLibraryView.vue';
+import PoseEditorView from './views/PoseEditorView.vue';
 
 function onKey(e) {
   if (e.ctrlKey && e.key.toLowerCase() === 's') {

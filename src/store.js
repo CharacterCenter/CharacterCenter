@@ -21,7 +21,9 @@ export const state = reactive({
   toast: { text: '', kind: 'info', visible: false },
   modal: null,
   historyFocus: null,
-  booted: false
+  booted: false,
+  poses: [],
+  poseEditing: null
 });
 
 const MAIN_VIEWS = ['welcome', 'new', 'project', 'history'];
@@ -435,6 +437,61 @@ export async function pullPresetRepo(url) {
     await refreshPresets();
   }
   return r;
+}
+
+/* =============================== 动作库 =============================== */
+export async function refreshPoses() {
+  state.poses = await cc.poses.list();
+  return state.poses;
+}
+
+/** 进入动作编辑页：传 null 为新建，传动作对象为编辑 */
+export function openPoseEditor(pose) {
+  state.poseEditing = pose || null;
+  go('pose-edit');
+}
+
+/** 离开动作编辑页回到动作库（不改变返回目标） */
+export async function leavePoseEditor(refresh = false) {
+  state.poseEditing = null;
+  state.view = 'poses';
+  if (refresh) await refreshPoses();
+}
+
+/** 保存当前编辑的动作（新建或更新），成功后同步列表并返回动作库 */
+export async function savePose(payload) {
+  const r = await cc.poses.save(payload);
+  if (r && r.ok) {
+    state.poses = r.poses || state.poses;
+    state.poseEditing = null;
+    state.view = 'poses';
+    notify(payload && payload.id ? '动作已更新' : '动作已保存到动作库', 'success');
+    return r.pose;
+  }
+  notify('保存失败：' + ((r && r.message) || '未知错误'), 'error');
+  return null;
+}
+
+export async function renamePose(id, name) {
+  const r = await cc.poses.rename({ id, name });
+  if (r && r.ok) {
+    state.poses = r.poses || state.poses;
+    notify('动作已重命名', 'success');
+    return true;
+  }
+  notify('重命名失败：' + ((r && r.message) || '未知错误'), 'error');
+  return false;
+}
+
+export async function removePose(id) {
+  const r = await cc.poses.remove(id);
+  if (r && r.ok) {
+    state.poses = r.poses || state.poses;
+    notify('动作已删除', 'success');
+    return true;
+  }
+  notify('删除失败：' + ((r && r.message) || '未知错误'), 'error');
+  return false;
 }
 
 /* =============================== 小工具 =============================== */

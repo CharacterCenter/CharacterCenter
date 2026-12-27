@@ -57,6 +57,13 @@ const api = {
   prompt: {
     preview: (payload) => ipcRenderer.invoke('prompt:preview', payload)
   },
+  poses: {
+    list: () => ipcRenderer.invoke('poses:list'),
+    save: (payload) => ipcRenderer.invoke('poses:save', payload),
+    rename: (payload) => ipcRenderer.invoke('poses:rename', payload),
+    remove: (id) => ipcRenderer.invoke('poses:remove', id),
+    openFolder: () => ipcRenderer.invoke('poses:openFolder')
+  },
   generate: {
     start: (projectId) => ipcRenderer.invoke('generate:start', projectId),
     onEvent: (cb) => {

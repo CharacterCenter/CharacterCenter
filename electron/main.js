@@ -9,6 +9,7 @@ const data = require('./data');
 const presets = require('./presets');
 const presetRepo = require('./presetRepo');
 const comfy = require('./comfy');
+const posesLib = require('./poses');
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL || '';
 let mainWindow = null;
@@ -319,6 +320,35 @@ function registerIpc() {
     }
   });
 
+  /* ---- 动作库 ---- */
+  ipcMain.handle('poses:list', () => posesLib.list());
+
+  ipcMain.handle('poses:save', (_e, payload) => {
+    try {
+      return posesLib.save(payload || {});
+    } catch (e) {
+      return { ok: false, message: (e && e.message) || String(e) };
+    }
+  });
+
+  ipcMain.handle('poses:rename', (_e, payload) => {
+    try {
+      return posesLib.rename(payload || {});
+    } catch (e) {
+      return { ok: false, message: (e && e.message) || String(e) };
+    }
+  });
+
+  ipcMain.handle('poses:remove', async (_e, id) => {
+    try {
+      return await posesLib.remove(id);
+    } catch (e) {
+      return { ok: false, message: (e && e.message) || String(e) };
+    }
+  });
+
+  ipcMain.handle('poses:openFolder', () => shell.openPath(posesLib.dir()));
+
   /* ---- 历史 ---- */
   ipcMain.handle('history:list', (_e, projectId) => data.listHistory(projectId));
 
@@ -442,6 +472,7 @@ app.whenReady().then(() => {
     }
   });
   data.init(app);
+  posesLib.init(data.getDataRoot());
   registerFileProtocol();
   registerIpc();
   createWindow();

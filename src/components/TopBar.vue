@@ -159,7 +159,8 @@ const menus = [
     name: '编辑',
     items: [
       { label: '设置', action: () => go('settings') },
-      { label: '预设管理', action: () => go('presets') }
+      { label: '预设管理', action: () => go('presets') },
+      { label: '动作库', action: () => go('poses') }
     ]
   },
   {
