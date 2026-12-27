@@ -25,7 +25,7 @@
             <div class="hero-tags">
               <span class="htag">版本 {{ state.info.version || '1.0.0' }}</span>
               <span class="htag">Electron {{ state.info.electron || '-' }}</span>
-              <span class="htag">MIT License</span>
+              <span class="htag">GPL-3.0 License</span>
             </div>
           </div>
         </section>
@@ -47,7 +47,7 @@
             </div>
             <div class="krow">
               <span class="k">开源协议</span>
-              <span class="v">MIT License</span>
+              <span class="v">GPL-3.0 License（GNU General Public License v3.0）</span>
             </div>
             <div class="krow">
               <span class="k">数据目录</span>
@@ -109,7 +109,7 @@
             首次安装后需在「编辑 → 设置 → 高级设置 → ⑦ 预设仓库」中拉取。
           </p>
           <p class="p">
-            软件基于 Electron 与 Vue 3 构建，遵循 MIT 开源协议，欢迎在项目主页反馈问题或参与改进。
+            软件基于 Electron 与 Vue 3 构建，遵循 GPL-3.0 开源协议，欢迎在项目主页反馈问题或参与改进。
           </p>
         </section>
       </div>

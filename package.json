@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "AI 角色中心 - 通过参考图搭配与调整生成角色参考图（ComfyUI 引擎）",
   "author": "weivi",
-  "license": "MIT",
+  "license": "GPL-3.0-or-later",
   "main": "electron/main.js",
   "scripts": {
     "dev": "node scripts/dev.mjs",
