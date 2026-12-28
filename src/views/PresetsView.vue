@@ -19,6 +19,10 @@
       <aside class="p-side">
         <div class="side-label">物料分类</div>
         <div class="cats">
+          <button class="cat" :class="{ on: catKey === 'all' }" @click="catKey = 'all'">
+            <span class="cat-name">全部</span>
+            <span class="cnt">{{ countOf('all') }}</span>
+          </button>
           <button v-for="c in cats" :key="c.key" class="cat" :class="{ on: catKey === c.key }" @click="catKey = c.key">
             <span class="cat-name">{{ c.zh }}</span>
             <span class="cnt">{{ countOf(c.key) }}</span>
@@ -56,15 +60,16 @@
       </div>
 
       <div class="note">
-        预设参考图存放在 <span class="mono">CharacterCenterData/predefined/{{ type }}/{{ catDir }}/</span>；每个预设可编辑「名称」与「提示词关键词」。
+        预设参考图存放在 <span class="mono">{{ notePath }}</span>；每个预设可编辑「名称」与「提示词关键词」。
         直接把图片放进对应分类文件夹也会被自动识别为预设。修改后会立即影响后续生成使用的提示词。
       </div>
 
       <div class="grid">
-        <div class="card" v-for="p in list" :key="p.id">
+        <div class="card" v-for="p in list" :key="p.catKey + ':' + p.id">
           <div class="c-img">
             <img :src="cc.fileUrl(p.rel, p.id)" :alt="p.name" loading="lazy" />
             <span v-if="p.auto" class="tag auto" title="该图片放在分类文件夹中但未登记在 manifest.json">自动发现</span>
+            <span v-if="catKey === 'all'" class="tag cat-tag">{{ p.catZh }}</span>
           </div>
           <div class="c-body">
             <div class="c-name ellipsis" :title="p.name">{{ p.name }}</div>
@@ -76,7 +81,7 @@
           </div>
         </div>
 
-        <button class="card add" @click="importImage">
+        <button v-if="catKey !== 'all'" class="card add" @click="importImage">
           <div class="add-ico">
             <svg width="22" height="22" viewBox="0 0 16 16"><path d="M8 2.5v11M2.5 8h11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
           </div>
@@ -84,7 +89,7 @@
           <div class="add-s">jpg / png，自动重命名</div>
         </button>
       </div>
-      <div v-if="!list.length" class="empty-tip">该分类还没有预设参考图，点击「导入预设图片」添加第一张。</div>
+      <div v-if="!list.length" class="empty-tip">{{ catKey === 'all' ? '当前类型还没有任何预设参考图。' : '该分类还没有预设参考图，点击「导入预设图片」添加第一张。' }}</div>
         </div>
       </div>
     </div>
@@ -130,8 +135,28 @@ const pullError = ref('');
 const cats = computed(() =>
   ORDER.filter((k) => CATS[k].preset).map((k) => ({ key: k, zh: CATS[k].zh, dir: CATS[k].dir }))
 );
-const catDir = computed(() => CATS[catKey.value].dir);
-const list = computed(() => presetList(state.presets, type.value, catKey.value));
+const catDir = computed(() => (catKey.value === 'all' ? '' : CATS[catKey.value].dir));
+const notePath = computed(() =>
+  catKey.value === 'all'
+    ? `CharacterCenterData/predefined/${type.value}/`
+    : `CharacterCenterData/predefined/${type.value}/${catDir.value}/`
+);
+const list = computed(() => {
+  if (catKey.value !== 'all') {
+    return presetList(state.presets, type.value, catKey.value).map((p) => ({
+      ...p,
+      catKey: catKey.value,
+      catZh: CATS[catKey.value].zh
+    }));
+  }
+  const out = [];
+  for (const c of cats.value) {
+    for (const p of presetList(state.presets, type.value, c.key)) {
+      out.push({ ...p, catKey: c.key, catZh: c.zh });
+    }
+  }
+  return out;
+});
 const repoUrl = computed(() => (state.settings && state.settings.presets && state.settings.presets.repoUrl) || 'https://github.com/CharacterCenter/CharacterCenter-Preset');
 const totalPresets = computed(() => {
   let n = 0;
@@ -164,10 +189,19 @@ async function pullFromRepo() {
 }
 
 function countOf(key) {
+  if (key === 'all') {
+    let n = 0;
+    for (const c of cats.value) n += presetList(state.presets, type.value, c.key).length;
+    return n;
+  }
   return presetList(state.presets, type.value, key).length;
 }
 
 function importImage() {
+  if (catKey.value === 'all') {
+    notify('请先在左侧选择一个物料分类，再导入预设图片', 'info');
+    return;
+  }
   addPreset(type.value, catKey.value);
 }
 
@@ -182,7 +216,7 @@ async function saveEdit() {
   const p = editing.value;
   const ok = await updatePreset({
     type: type.value,
-    categoryKey: catKey.value,
+    categoryKey: p.catKey || catKey.value,
     id: p.id,
     name: editForm.name.trim(),
     tags: editForm.tags.trim()
@@ -198,7 +232,7 @@ async function remove(p) {
     danger: true
   });
   if (r !== true) return;
-  await removePreset({ type: type.value, categoryKey: catKey.value, id: p.id });
+  await removePreset({ type: type.value, categoryKey: p.catKey || catKey.value, id: p.id });
 }
 </script>
 
@@ -458,6 +492,15 @@ async function remove(p) {
   background: rgba(24, 24, 24, 0.85);
   border-color: #3c3c3c;
   color: #cfd0d4;
+  font-size: 10.5px;
+  height: 18px;
+}
+.tag.cat-tag {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  background: rgba(0, 120, 212, 0.85);
+  color: #fff;
   font-size: 10.5px;
   height: 18px;
 }
