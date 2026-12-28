@@ -9,15 +9,10 @@
       <template v-for="key in sec.keys" :key="key">
         <!-- 服装类型：直接在列表中用下拉菜单选择 -->
         <div v-if="key === 'outfitType'" class="p-row sel-row">
-          <div class="p-thumb">
-            <span class="glyph">{{ glyph(key) }}</span>
-          </div>
-          <div class="p-info">
-            <div class="p-title"><span>{{ CATS[key].zh }}</span></div>
-            <select class="p-select" :value="modeValue(state.project, key)" @change="onOutfitChange($event)">
-              <option v-for="o in CATS[key].options" :key="o.value" :value="o.value">{{ o.value }}</option>
-            </select>
-          </div>
+          <div class="sel-label">{{ CATS[key].zh }}</div>
+          <select class="p-select" :value="modeValue(state.project, key)" @change="onOutfitChange($event)">
+            <option v-for="o in CATS[key].options" :key="o.value" :value="o.value">{{ o.value }}</option>
+          </select>
         </div>
         <button v-else class="p-row" @click="startEdit(key)">
           <div class="p-thumb" :class="{ empty: !thumbOf(key) }">
@@ -158,15 +153,20 @@ function hasRefine(key) {
 }
 .sel-row {
   cursor: default;
+  padding: 11px 12px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
 }
-.sel-row .p-title {
-  margin-bottom: 0;
+.sel-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #e0e0e0;
 }
 .p-select {
   width: 100%;
-  height: 28px;
-  margin-top: 3px;
-  padding: 0 26px 0 9px;
+  height: 34px;
+  padding: 0 28px 0 11px;
   border: 1px solid #3a3b3e;
   border-radius: 3px;
   background-color: #232426;
