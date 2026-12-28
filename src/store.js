@@ -29,7 +29,7 @@ export const state = reactive({
     running: false,
     phase: '',
     percent: 0,
-    source: { path: '', url: '', usePreview: false, persisted: false, name: '' },
+    source: { path: '', rel: '', url: '', persisted: false, name: '' },
     analysis: null,
     assets: [],
     result: null,
@@ -350,7 +350,7 @@ function revokeAiSourceUrl() {
 }
 
 function emptyAiSource() {
-  return { path: '', url: '', usePreview: false, persisted: false, name: '' };
+  return { path: '', rel: '', url: '', persisted: false, name: '' };
 }
 
 function resetAiDialog() {
@@ -368,8 +368,8 @@ function resetAiDialog() {
   state.ai.sourceDirty = false;
 }
 
-/** 用工程里缓存的生成记录回填对话框（withSource=true 时同时恢复上次参考图） */
-function applyAiRecord(rec, withSource) {
+/** 用工程里缓存的生成记录回填对话框（不动当前参考图） */
+function applyAiRecord(rec) {
   state.ai.restored = true;
   state.ai.analysis = rec.analysis;
   state.ai.assets = rec.assets;
@@ -385,17 +385,6 @@ function applyAiRecord(rec, withSource) {
     finishedAt: rec.generatedAt || 0,
     sourceRel: rec.sourceRel || ''
   };
-  if (withSource && rec.sourceRel) {
-    revokeAiSourceUrl();
-    state.ai.source = {
-      path: '',
-      url: cc.fileUrl(rec.sourceRel, rec.generatedAt || ''),
-      usePreview: false,
-      persisted: true,
-      name: rec.sourceName || '上次使用的图片'
-    };
-    state.ai.sourceDirty = false;
-  }
 }
 
 export async function openAiDialog() {
@@ -405,25 +394,40 @@ export async function openAiDialog() {
   state.ai.open = true;
   const projectId = state.project.工程ID;
   let rec = null;
+  let sel = null;
   try {
     rec = await cc.ai.getRecord(projectId);
   } catch (e) {
     rec = null;
   }
+  try {
+    sel = await cc.ai.getSelected(projectId);
+  } catch (e) {
+    sel = null;
+  }
   // 加载期间对话框已关闭、切换工程或开始运行：放弃回填
   if (!state.ai.open || !state.project || state.project.工程ID !== projectId || state.ai.running) return;
-  if (rec && rec.analysis && Array.isArray(rec.assets)) {
-    applyAiRecord(rec, true);
-    return;
-  }
-  if (previewRel.value) {
+  const hasRecord = !!(rec && rec.analysis && Array.isArray(rec.assets));
+  if (hasRecord) applyAiRecord(rec);
+  // 参考图：优先展示已选择的图片（未重新选择前一直保留）；旧记录只有记录自带参考图时回退使用
+  if (sel && sel.sourceRel) {
     state.ai.source = {
       path: '',
-      url: cc.fileUrl(previewRel.value, state.project.更新时间 || ''),
-      usePreview: true,
-      persisted: false,
-      name: '当前工程预览图'
+      rel: sel.sourceRel,
+      url: cc.fileUrl(sel.sourceRel, sel.updatedAt || ''),
+      persisted: true,
+      name: sel.sourceName || '参考图'
     };
+    state.ai.sourceDirty = hasRecord && (sel.updatedAt || 0) > (rec.generatedAt || 0);
+  } else if (hasRecord && rec.sourceRel) {
+    state.ai.source = {
+      path: '',
+      rel: rec.sourceRel,
+      url: cc.fileUrl(rec.sourceRel, rec.generatedAt || ''),
+      persisted: true,
+      name: rec.sourceName || '上次使用的图片'
+    };
+    state.ai.sourceDirty = false;
   }
 }
 
@@ -432,38 +436,34 @@ export function closeAiDialog() {
   resetAiDialog();
 }
 
-/** 选择新参考图：保留上次生成记录展示（记录仍缓存在工程里），只标记来源已更换 */
-export function setAiSourceFile(file) {
-  if (!file) return;
+/** 选择图片：立即存入工程并记住，未重新选择前一直保留；上次生成记录继续展示直到重新生成成功 */
+export async function setAiSourceFile(file) {
+  if (!file || !state.project) return;
   const p = cc.ai.getPath(file);
   if (!p) {
     notify('无法读取所选图片，请重新选择', 'error');
     return;
   }
-  revokeAiSourceUrl();
-  state.ai.source = { path: p, url: URL.createObjectURL(file), usePreview: false, persisted: false, name: file.name || '参考图' };
-  state.ai.sourceDirty = !!state.ai.result;
-  state.ai.error = '';
-}
-
-export function useAiPreviewSource() {
-  if (!state.project || !previewRel.value) return;
+  const projectId = state.project.工程ID;
+  const sel = await cc.ai.selectSource({
+    projectId,
+    imagePath: p,
+    sourceName: file.name || '参考图'
+  });
+  if (!state.project || state.project.工程ID !== projectId) return;
+  if (!sel || !sel.ok) {
+    notify('无法保存所选图片：' + ((sel && sel.message) || '未知错误'), 'error');
+    return;
+  }
   revokeAiSourceUrl();
   state.ai.source = {
     path: '',
-    url: cc.fileUrl(previewRel.value, state.project.更新时间 || ''),
-    usePreview: true,
-    persisted: false,
-    name: '当前工程预览图'
+    rel: sel.sourceRel,
+    url: cc.fileUrl(sel.sourceRel, sel.updatedAt || Date.now()),
+    persisted: true,
+    name: sel.sourceName || '参考图'
   };
   state.ai.sourceDirty = !!state.ai.result;
-  state.ai.error = '';
-}
-
-export function clearAiSource() {
-  revokeAiSourceUrl();
-  state.ai.source = emptyAiSource();
-  state.ai.sourceDirty = false;
   state.ai.error = '';
 }
 
@@ -483,9 +483,8 @@ function onAiEvent(ev) {
 export async function runAiDecompose() {
   if (!state.project || state.ai.running) return;
   const src = state.ai.source || {};
-  const usePreview = !!src.usePreview && !!previewRel.value;
-  if (!usePreview && !src.path) {
-    notify(src.persisted ? '请重新选择一张图片再生成' : '请先选择一张角色参考图', 'error');
+  if (!src.path && !src.rel) {
+    notify('请先点击「选择图片」选择一张角色参考图', 'error');
     return;
   }
   if (!state.settings) return;
@@ -499,8 +498,8 @@ export async function runAiDecompose() {
   state.ai.restored = false;
   const r = await cc.ai.decompose({
     projectId: state.project.工程ID,
-    imagePath: usePreview ? '' : src.path,
-    imageRel: usePreview ? previewRel.value : '',
+    imagePath: src.path || '',
+    imageRel: src.path ? '' : (src.rel || ''),
     sourceName: src.name || ''
   });
   state.ai.running = false;
@@ -512,7 +511,7 @@ export async function runAiDecompose() {
     try {
       const rec = await cc.ai.getRecord(state.project.工程ID);
       if (rec && rec.analysis && Array.isArray(rec.assets)) {
-        applyAiRecord(rec, false);
+        applyAiRecord(rec);
         state.ai.sourceDirty = true;
       }
     } catch (e) { /* ignore */ }

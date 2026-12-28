@@ -82,6 +82,8 @@ const api = {
     },
     decompose: (payload) => ipcRenderer.invoke('ai:decompose', payload),
     getRecord: (projectId) => ipcRenderer.invoke('ai:getRecord', projectId),
+    getSelected: (projectId) => ipcRenderer.invoke('ai:getSelected', projectId),
+    selectSource: (payload) => ipcRenderer.invoke('ai:selectSource', payload),
     onEvent: (cb) => {
       const fn = (_e, payload) => cb(payload);
       ipcRenderer.on('cc:ai', fn);

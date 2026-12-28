@@ -440,6 +440,42 @@ function registerIpc() {
       return null;
     }
   });
+  ipcMain.handle('ai:getSelected', async (_e, projectId) => {
+    try {
+      if (!projectId) return null;
+      return data.readAiSelected(String(projectId));
+    } catch (e) {
+      return null;
+    }
+  });
+  // 选择图片：立即复制到工程目录并记住，未重新选择前一直使用这张图
+  ipcMain.handle('ai:selectSource', async (_e, payload) => {
+    try {
+      const { projectId, imagePath, sourceName } = payload || {};
+      if (!projectId) return { ok: false, message: '缺少工程信息' };
+      const pid = String(projectId);
+      data.readProject(pid);
+      const abs = imagePath ? String(imagePath) : '';
+      if (!abs || !fs.existsSync(abs)) return { ok: false, message: '找不到选择的图片文件' };
+      const ext = path.extname(abs).toLowerCase();
+      if (!['.png', '.jpg', '.jpeg'].includes(ext)) return { ok: false, message: '仅支持 png / jpg 格式的图片' };
+      const dir = data.projectDir(pid);
+      const fileName = ['.jpg', '.jpeg'].includes(ext) ? 'ai_selected.jpg' : 'ai_selected.png';
+      for (const old of ['ai_selected.png', 'ai_selected.jpg']) {
+        try { fs.unlinkSync(path.join(dir, old)); } catch (e) { /* ignore */ }
+      }
+      fs.copyFileSync(abs, path.join(dir, fileName));
+      const selected = {
+        sourceRel: `projects/${pid}/${fileName}`,
+        sourceName: sourceName ? String(sourceName) : path.basename(abs),
+        updatedAt: Date.now()
+      };
+      data.writeAiSelected(pid, selected);
+      return { ok: true, ...selected };
+    } catch (e) {
+      return { ok: false, message: (e && e.message) || String(e) };
+    }
+  });
   ipcMain.handle('ai:decompose', async (_e, payload) => {
     try {
       const { projectId, imagePath, imageRel, sourceName } = payload || {};

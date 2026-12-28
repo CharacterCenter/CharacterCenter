@@ -37,15 +37,9 @@
 
           <div class="ai-src-actions">
             <label class="btn sm primary file-btn" :class="{ disabled: busy }">
-              选择本地图片
+              选择图片
               <input ref="fileInput" type="file" accept="image/png,image/jpeg" :disabled="busy" @change="onPick" />
             </label>
-            <button v-if="hasPreview && !state.ai.source.usePreview" class="btn sm" :disabled="busy" @click="usePreview">
-              使用当前预览图
-            </button>
-            <button v-if="state.ai.source.usePreview" class="btn sm" :disabled="busy" @click="clearSource">
-              改选本地图片
-            </button>
           </div>
 
           <div class="ai-tips">
@@ -64,7 +58,7 @@
           <!-- 已更换参考图但尚未生成：旧记录继续展示 -->
           <div v-if="result && dirtySource" class="ai-pending">
             <b>已更换参考图，尚未生成。</b>
-            下方仍展示上次的生成记录（已缓存在工程中），点击右下角「{{ state.ai.source.usePreview ? '用预览图生成' : '用新图片生成' }}」后才会被新结果覆盖。
+            下方仍展示上次的生成记录（已缓存在工程中），点击右下角「用新图片生成」后才会被新结果覆盖。
           </div>
 
           <!-- 错误 -->
@@ -127,7 +121,7 @@
             </div>
             <div class="idle-title">选好图片后点击「开始生成」</div>
             <div class="idle-desc">
-              如果是刚刚生成的角色图，可以直接使用「当前预览图」；也可以选择任意一张本地角色图片。生成完成后右侧参数会自动更新，所有素材都会出现在「我的上传」里并处于选中状态。
+              点击「选择图片」挑一张本地角色图片；选好后会一直保留，直到重新点击「选择图片」更换。生成完成后右侧参数会自动更新，所有素材都会出现在「我的上传」里并处于选中状态。
             </div>
           </div>
 
@@ -159,7 +153,7 @@
         <span class="spacer"></span>
         <template v-if="result">
           <button v-if="canStart" class="btn primary" :disabled="busy" @click="start">
-            {{ dirtySource ? (state.ai.source.usePreview ? '用预览图生成' : '用新图片生成') : '再次生成' }}
+            {{ dirtySource ? '用新图片生成' : '再次生成' }}
           </button>
           <button v-else class="btn primary" :disabled="busy" @click="pickNew">选择新图片重新生成</button>
         </template>
@@ -178,11 +172,8 @@ import {
   state,
   closeAiDialog,
   setAiSourceFile,
-  useAiPreviewSource,
-  clearAiSource,
   runAiDecompose,
-  notify,
-  previewRel
+  notify
 } from '../store';
 
 const cc = window.cc;
@@ -192,13 +183,12 @@ const busy = computed(() => state.ai.running);
 const result = computed(() => state.ai.result);
 const sourceUrl = computed(() => (state.ai.source && state.ai.source.url) || '');
 const sourceName = computed(() => (state.ai.source && state.ai.source.name) || '');
-const hasPreview = computed(() => !!previewRel.value && !!state.project);
 const dirtySource = computed(() => !!state.ai.sourceDirty);
 const showOldStyle = computed(() => !!result.value && (!!result.value.restored || dirtySource.value));
 const canStart = computed(() => {
   if (busy.value) return false;
   const s = state.ai.source || {};
-  return !!(s.path || (s.usePreview && previewRel.value));
+  return !!(s.path || s.rel);
 });
 
 const analysisChips = computed(() => {
@@ -244,15 +234,6 @@ function onPick(e) {
   e.target.value = '';
 }
 
-function usePreview() {
-  useAiPreviewSource();
-}
-
-function clearSource() {
-  clearAiSource();
-  if (fileInput.value) fileInput.value.click();
-}
-
 function pickNew() {
   if (busy.value) return;
   if (fileInput.value) fileInput.value.click();
@@ -261,7 +242,7 @@ function pickNew() {
 async function start() {
   if (busy.value) return;
   if (!canStart.value) {
-    if (!sourceUrl.value) notify('请先选择一张角色参考图', 'error');
+    notify('请先点击「选择图片」选择一张角色参考图', 'error');
     return;
   }
   await runAiDecompose();

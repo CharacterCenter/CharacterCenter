@@ -309,6 +309,29 @@ function writeAiRecord(id, record) {
   return record;
 }
 
+/** 当前已选择的参考图（未重新选择前一直保留） */
+function aiSelectedFile(id) {
+  return path.join(projectDir(String(id)), 'ai_selected.json');
+}
+
+function readAiSelected(id) {
+  try {
+    const file = aiSelectedFile(id);
+    if (!fs.existsSync(file)) return null;
+    const sel = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return sel && typeof sel === 'object' ? sel : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function writeAiSelected(id, selected) {
+  const dir = projectDir(String(id));
+  if (!fs.existsSync(dir)) throw new Error('工程不存在: ' + id);
+  fs.writeFileSync(aiSelectedFile(id), JSON.stringify(selected, null, 2), 'utf8');
+  return selected;
+}
+
 /** 递归清理只读属性，便于 Windows 下删除（对不存在的路径静默跳过） */
 function clearReadonly(dir) {
   let entries = [];
@@ -630,6 +653,8 @@ module.exports = {
   writeProject,
   readAiRecord,
   writeAiRecord,
+  readAiSelected,
+  writeAiSelected,
   deleteProject,
   listProjects,
   listHistory,
