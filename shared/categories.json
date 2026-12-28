@@ -70,12 +70,15 @@
     "height": {
       "zh": "身高",
       "kind": "range",
-      "min": 120,
+      "min": 30,
       "max": 220,
       "step": 1,
       "default": 170,
       "unit": "cm",
       "tags": [
+        { "max": 60, "text": "infant, baby" },
+        { "max": 90, "text": "toddler, young child" },
+        { "max": 125, "text": "child, kid" },
         { "max": 149, "text": "petite, very short stature" },
         { "max": 161, "text": "short stature" },
         { "max": 177, "text": "average height" },
