@@ -153,20 +153,25 @@ function hasRefine(key) {
 }
 .sel-row {
   cursor: default;
-  padding: 11px 12px;
   flex-direction: column;
   align-items: stretch;
-  gap: 8px;
+  padding: 9px 11px;
+  gap: 6px;
+}
+.sel-row:hover {
+  background: transparent;
+  border-color: #3c3c3c;
 }
 .sel-label {
   font-size: 13px;
   font-weight: 600;
   color: #e0e0e0;
+  line-height: 1.3;
 }
 .p-select {
   width: 100%;
-  height: 34px;
-  padding: 0 28px 0 11px;
+  height: 30px;
+  padding: 0 28px 0 10px;
   border: 1px solid #3a3b3e;
   border-radius: 3px;
   background-color: #232426;
