@@ -10,6 +10,7 @@ const presets = require('./presets');
 const presetRepo = require('./presetRepo');
 const comfy = require('./comfy');
 const posesLib = require('./poses');
+const decompose = require('./decompose');
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL || '';
 let mainWindow = null;
@@ -427,6 +428,35 @@ function registerIpc() {
       return { ok: true, path: r.filePath };
     } catch (e) {
       return { ok: false, message: e.message };
+    }
+  });
+
+  /* ---- AI 拆解参考图（本地 ComfyUI：视觉识别 + H3 重绘单品素材） ---- */
+  ipcMain.handle('ai:decompose', async (_e, payload) => {
+    try {
+      const { projectId, imagePath, imageRel } = payload || {};
+      if (!projectId) return { ok: false, message: '缺少工程信息' };
+      let abs = '';
+      if (imageRel) abs = data.toAbs(String(imageRel));
+      else if (imagePath) abs = String(imagePath);
+      if (!abs || !fs.existsSync(abs)) return { ok: false, message: '找不到选择的图片文件' };
+      const ext = path.extname(abs).toLowerCase();
+      if (!['.png', '.jpg', '.jpeg'].includes(ext)) return { ok: false, message: '仅支持 png / jpg 格式的图片' };
+      const project = data.readProject(String(projectId));
+      const settings = data.readSettings();
+      const result = await decompose.decompose({
+        project,
+        imageAbs: abs,
+        settings,
+        onEvent: (ev) => {
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send('cc:ai', { projectId: String(projectId), ...ev });
+          }
+        }
+      });
+      return result;
+    } catch (e) {
+      return { ok: false, message: (e && e.message) || String(e) };
     }
   });
 

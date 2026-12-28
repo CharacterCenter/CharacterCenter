@@ -52,6 +52,12 @@ const DEFAULT_SETTINGS = {
   // 预设仓库：预设统一存放在远程仓库（软件默认不附带预设，首次使用需在设置页拉取）
   presets: {
     repoUrl: 'https://github.com/CharacterCenter/CharacterCenter-Preset'
+  },
+  // 本地 AI 拆解参考图：视觉模型（ComfyUI TextGenerate）与单品素材重绘参数
+  ai: {
+    vlmModel: 'qwen3.5_9b_w4a8_gptq.safetensors',
+    vlmClipType: 'qwen_image',
+    assetMegapixels: 1
   }
 };
 

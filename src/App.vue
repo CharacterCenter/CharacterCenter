@@ -16,14 +16,16 @@
       </Transition>
     </main>
     <Modal v-if="state.modal" />
+    <AiDecomposeDialog />
   </div>
 </template>
 
 <script setup>
 import { onMounted, onBeforeUnmount } from 'vue';
-import { state, bootstrap, saveProject, cancelEdit, closeModal } from './store';
+import { state, bootstrap, saveProject, cancelEdit, closeModal, closeAiDialog } from './store';
 import TopBar from './components/TopBar.vue';
 import Modal from './components/Modal.vue';
+import AiDecomposeDialog from './components/AiDecomposeDialog.vue';
 import WelcomeView from './views/WelcomeView.vue';
 import NewProjectView from './views/NewProjectView.vue';
 import ProjectView from './views/ProjectView.vue';
@@ -42,6 +44,10 @@ function onKey(e) {
     return;
   }
   if (e.key === 'Escape') {
+    if (state.ai.open) {
+      if (!state.ai.running) closeAiDialog();
+      return;
+    }
     if (state.modal) closeModal(false);
     else if (state.activeParam) cancelEdit();
   }

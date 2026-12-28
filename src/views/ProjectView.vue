@@ -2,6 +2,12 @@
   <div class="project">
     <section class="left">
       <div class="left-bar">
+        <button class="fbtn ai-fbtn" :disabled="state.generating" title="上传一张角色参考图，自动拆解为右侧参数并生成上传素材" @click="openAiDialog">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round">
+            <path d="M8 1.6l1.5 3.7 3.8.4-2.9 2.6.8 3.7L8 10l-3.2 2 .8-3.7-2.9-2.6 3.8-.4z" />
+          </svg>
+          AI 拆解
+        </button>
         <button class="fbtn" @click="openHistory">
           <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
             <circle cx="8" cy="8" r="6" />
@@ -87,6 +93,12 @@
             </svg>
             <div class="empty-title">尚未生成角色图</div>
             <div class="empty-sub">在右侧依次「修改」各项参数（带「必选」标记的项目要先选好），完成后点击右下角「生成角色图」</div>
+            <button class="btn sm ai-empty-btn" @click="openAiDialog">
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round">
+                <path d="M8 1.6l1.5 3.7 3.8.4-2.9 2.6.8 3.7L8 10l-3.2 2 .8-3.7-2.9-2.6 3.8-.4z" />
+              </svg>
+              上传一张图，AI 拆解成参数与素材
+            </button>
           </template>
         </div>
 
@@ -250,7 +262,7 @@
 
 <script setup>
 import { computed, ref, watch, onUnmounted, onMounted } from 'vue';
-import { state, dirty, previewRel, generate, go, exportCurrentImage, setOutputPreset, startEdit, notify } from '../store';
+import { state, dirty, previewRel, generate, go, exportCurrentImage, setOutputPreset, startEdit, notify, openAiDialog } from '../store';
 import { TYPE_TEXT, valueText } from '../lib/params';
 import ParamList from '../components/ParamList.vue';
 import ParamConfig from '../components/ParamConfig.vue';
@@ -729,6 +741,24 @@ function openHistory() {
   font-size: 12.5px;
   color: #777777;
   line-height: 1.7;
+}
+.ai-empty-btn {
+  margin-top: 4px;
+  gap: 6px;
+}
+.ai-empty-btn svg {
+  color: #e2c08d;
+}
+.ai-fbtn svg {
+  color: #e2c08d;
+}
+.ai-fbtn:hover:not(:disabled) {
+  border-color: rgba(226, 192, 141, 0.55);
+  color: #fff;
+}
+.ai-fbtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 .empty.failed .empty-title {
   color: var(--err-2);

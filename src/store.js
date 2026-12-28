@@ -23,7 +23,18 @@ export const state = reactive({
   historyFocus: null,
   booted: false,
   poses: [],
-  poseEditing: null
+  poseEditing: null,
+  ai: {
+    open: false,
+    running: false,
+    phase: '',
+    percent: 0,
+    source: { path: '', url: '', usePreview: false, name: '' },
+    analysis: null,
+    assets: [],
+    result: null,
+    error: ''
+  }
 });
 
 const MAIN_VIEWS = ['welcome', 'new', 'project', 'history'];
@@ -98,6 +109,7 @@ export async function bootstrap() {
   if (!eventsBound) {
     eventsBound = true;
     cc.generate.onEvent(onJobEvent);
+    cc.ai.onEvent(onAiEvent);
   }
   state.booted = true;
 }
@@ -325,6 +337,138 @@ export async function confirmOutput(value) {
   state.project.输出选择 = value;
   state.activeParam = null;
   await saveProject(true);
+}
+
+/* =============================== AI 拆解参考图 =============================== */
+function revokeAiSourceUrl() {
+  const url = state.ai.source && state.ai.source.url;
+  if (url && url.startsWith('blob:')) {
+    try { URL.revokeObjectURL(url); } catch (e) { /* ignore */ }
+  }
+}
+
+function resetAiDialog() {
+  revokeAiSourceUrl();
+  state.ai.open = false;
+  state.ai.running = false;
+  state.ai.phase = '';
+  state.ai.percent = 0;
+  state.ai.source = { path: '', url: '', usePreview: false, name: '' };
+  state.ai.analysis = null;
+  state.ai.assets = [];
+  state.ai.result = null;
+  state.ai.error = '';
+}
+
+export function openAiDialog() {
+  if (!state.project) return;
+  resetAiDialog();
+  state.activeParam = null;
+  state.ai.open = true;
+  if (previewRel.value) {
+    state.ai.source = {
+      path: '',
+      url: cc.fileUrl(previewRel.value, state.project.更新时间 || ''),
+      usePreview: true,
+      name: '当前工程预览图'
+    };
+  }
+}
+
+export function closeAiDialog() {
+  if (state.ai.running) return;
+  resetAiDialog();
+}
+
+export function setAiSourceFile(file) {
+  if (!file) return;
+  const p = cc.ai.getPath(file);
+  if (!p) {
+    notify('无法读取所选图片，请重新选择', 'error');
+    return;
+  }
+  revokeAiSourceUrl();
+  state.ai.source = { path: p, url: URL.createObjectURL(file), usePreview: false, name: file.name || '参考图' };
+  state.ai.result = null;
+  state.ai.assets = [];
+  state.ai.analysis = null;
+  state.ai.error = '';
+}
+
+export function useAiPreviewSource() {
+  if (!state.project || !previewRel.value) return;
+  revokeAiSourceUrl();
+  state.ai.source = {
+    path: '',
+    url: cc.fileUrl(previewRel.value, state.project.更新时间 || ''),
+    usePreview: true,
+    name: '当前工程预览图'
+  };
+  state.ai.result = null;
+  state.ai.assets = [];
+  state.ai.analysis = null;
+  state.ai.error = '';
+}
+
+export function clearAiSource() {
+  revokeAiSourceUrl();
+  state.ai.source = { path: '', url: '', usePreview: false, name: '' };
+  state.ai.result = null;
+  state.ai.assets = [];
+  state.ai.analysis = null;
+  state.ai.error = '';
+}
+
+function onAiEvent(ev) {
+  if (!state.project || !state.ai.open || !ev) return;
+  if (ev.projectId && ev.projectId !== state.project.工程ID) return;
+  if (ev.type === 'progress') {
+    state.ai.phase = ev.phase || state.ai.phase;
+    if (typeof ev.percent === 'number') state.ai.percent = ev.percent;
+  } else if (ev.type === 'analysis') {
+    state.ai.analysis = ev.analysis || null;
+  } else if (ev.type === 'asset' && ev.asset) {
+    state.ai.assets = [...state.ai.assets, ev.asset];
+  }
+}
+
+export async function runAiDecompose() {
+  if (!state.project || state.ai.running) return;
+  const src = state.ai.source || {};
+  const usePreview = !!src.usePreview && !!previewRel.value;
+  if (!usePreview && !src.path) {
+    notify('请先选择一张角色参考图', 'error');
+    return;
+  }
+  if (!state.settings) return;
+  state.ai.running = true;
+  state.ai.error = '';
+  state.ai.phase = '准备中…';
+  state.ai.percent = 0;
+  state.ai.result = null;
+  state.ai.analysis = null;
+  state.ai.assets = [];
+  const r = await cc.ai.decompose({
+    projectId: state.project.工程ID,
+    imagePath: usePreview ? '' : src.path,
+    imageRel: usePreview ? previewRel.value : ''
+  });
+  state.ai.running = false;
+  if (!r || !r.ok) {
+    state.ai.error = (r && r.message) || '拆解失败';
+    state.ai.phase = '';
+    state.ai.percent = 0;
+    notify('AI 拆解失败：' + state.ai.error, 'error');
+    return;
+  }
+  state.project = r.project;
+  state.snapshot = JSON.stringify(r.project);
+  state.uploads = {};
+  state.ai.result = r;
+  state.ai.phase = '拆解完成';
+  state.ai.percent = 100;
+  state.ai.assets = r.assets || [];
+  notify(`AI 拆解完成：已生成 ${state.ai.assets.length} 个素材并写入参数`, 'success');
 }
 
 /* =============================== 生成 =============================== */

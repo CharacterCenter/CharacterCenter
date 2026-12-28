@@ -1,5 +1,5 @@
 'use strict';
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 function toUrl(rel, version) {
   if (!rel) return '';
@@ -70,6 +70,21 @@ const api = {
       const fn = (_e, payload) => cb(payload);
       ipcRenderer.on('cc:job', fn);
       return () => ipcRenderer.removeListener('cc:job', fn);
+    }
+  },
+  ai: {
+    getPath: (file) => {
+      try {
+        return webUtils.getPathForFile(file) || '';
+      } catch (e) {
+        return '';
+      }
+    },
+    decompose: (payload) => ipcRenderer.invoke('ai:decompose', payload),
+    onEvent: (cb) => {
+      const fn = (_e, payload) => cb(payload);
+      ipcRenderer.on('cc:ai', fn);
+      return () => ipcRenderer.removeListener('cc:ai', fn);
     }
   },
   history: {
