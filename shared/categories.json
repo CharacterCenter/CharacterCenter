@@ -2,6 +2,8 @@
   "order": [
     "age",
     "gender",
+    "race",
+    "region",
     "height",
     "headwear",
     "hairstyle",
@@ -44,6 +46,32 @@
         { "value": "男", "tags": "1boy, male, man" }
       ],
       "hint": "角色的性别"
+    },
+    "race": {
+      "zh": "人种类型",
+      "kind": "select",
+      "options": [
+        { "value": "不指定", "tags": "" },
+        { "value": "白人", "tags": "caucasian, fair skin" },
+        { "value": "黑人", "tags": "black, dark skin, african descent" },
+        { "value": "黄种人", "tags": "east asian, asian features, light tan skin" }
+      ],
+      "hint": "角色的人种外观特征"
+    },
+    "region": {
+      "zh": "地区类型",
+      "kind": "select",
+      "options": [
+        { "value": "不指定", "tags": "" },
+        { "value": "亚洲", "tags": "asian" },
+        { "value": "中东", "tags": "middle eastern, arab" },
+        { "value": "欧洲", "tags": "european" },
+        { "value": "非洲", "tags": "african" },
+        { "value": "北美", "tags": "north american" },
+        { "value": "拉丁美洲", "tags": "latin american" },
+        { "value": "大洋洲", "tags": "oceanian, polynesian" }
+      ],
+      "hint": "角色所属的地区或文化背景"
     },
     "age": {
       "zh": "年龄",

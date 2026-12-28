@@ -14,10 +14,10 @@
             <option v-for="o in CATS[key].options" :key="o.value" :value="o.value" :disabled="o.adultOnly && minorAge">{{ o.value }}</option>
           </select>
         </div>
-        <!-- 性别：与服装类型一致的下拉菜单 -->
-        <div v-else-if="key === 'gender'" class="select-block">
+        <!-- 性别 / 人种类型 / 地区类型：与服装类型一致的下拉菜单 -->
+        <div v-else-if="basicSelectKeys.includes(key)" class="select-block">
           <div class="pl-title selector-title">{{ CATS[key].zh }}</div>
-          <select class="p-select" :value="state.project.gender" :aria-label="CATS[key].zh" @change="onGenderChange($event)">
+          <select class="p-select" :value="state.project[key]" :aria-label="CATS[key].zh" @change="onSelectChange(key, $event)">
             <option v-for="o in CATS[key].options" :key="o.value" :value="o.value">{{ o.value }}</option>
           </select>
         </div>
@@ -85,13 +85,14 @@ import { CATS, visibleKeys, valueText, imageValue, findPreset, isMissing, modeVa
 const cc = window.cc;
 const broken = reactive({});
 
-const ATTR_KEYS = ['age', 'gender', 'height'];
+const ATTR_KEYS = ['age', 'gender', 'race', 'region', 'height'];
+const basicSelectKeys = ['gender', 'race', 'region'];
 
 const keys = computed(() => (state.project ? visibleKeys(state.project) : []));
 const sections = computed(() => [
   {
     title: '角色属性',
-    sub: '角色的基础设定：年龄、性别与身高',
+    sub: '角色的基础设定：年龄、性别、人种、地区与身高',
     keys: keys.value.filter((k) => ATTR_KEYS.includes(k))
   },
   {
@@ -165,8 +166,8 @@ function onOutfitChange(e) {
   setQuickValue('outfitType', e.target.value);
 }
 
-function onGenderChange(e) {
-  setQuickValue('gender', e.target.value);
+function onSelectChange(key, e) {
+  setQuickValue(key, e.target.value);
 }
 
 function onLegsChange(e) {
