@@ -351,6 +351,13 @@ function registerIpc() {
 
   /* ---- 历史 ---- */
   ipcMain.handle('history:list', (_e, projectId) => data.listHistory(projectId));
+  ipcMain.handle('history:remove', async (_e, { projectId, id }) => {
+    try {
+      return await data.deleteHistoryItem(projectId, id);
+    } catch (e) {
+      return { ok: false, message: (e && e.message) || String(e) };
+    }
+  });
 
   /* ---- 实时提示词预览（按当前参数构建，与生成时完全一致） ---- */
   let promptModelsCache = { key: '', at: 0, models: null };

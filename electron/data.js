@@ -423,6 +423,49 @@ function listHistory(id) {
   return items;
 }
 
+/** 删除单条生成历史（图片 + 参数 JSON），并在需要时更新工程预览图 */
+async function deleteHistoryItem(projectId, id) {
+  if (!projectId) throw new Error('缺少工程 ID');
+  const dir = path.join(projectDir(projectId), 'history');
+  const stem = path.basename(String(id || ''));
+  if (!stem || stem === '.' || stem === '..' || stem !== String(id || '')) throw new Error('无效的历史记录');
+  const jsonPath = path.join(dir, stem + '.json');
+  if (!fs.existsSync(jsonPath)) throw new Error('历史记录不存在或已被删除');
+
+  const imgNames = new Set([stem + '.png']);
+  try {
+    const j = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
+    if (j && j.图片) {
+      const b = path.basename(String(j.图片));
+      if (b) imgNames.add(b);
+    }
+  } catch (e) { /* 参数文件损坏时仍允许删除 */ }
+
+  const errJson = await unlinkWithRetry(jsonPath);
+  if (errJson) throw new Error('历史记录文件被占用，无法删除，请稍后重试');
+  for (const name of imgNames) {
+    const p = path.join(dir, name);
+    if (fs.existsSync(p)) {
+      const errImg = await unlinkWithRetry(p);
+      if (errImg) throw new Error('历史记录图片被占用，无法删除，请稍后重试');
+    }
+  }
+
+  let preview = '';
+  try {
+    const p = readProject(projectId);
+    const removedRels = new Set([...imgNames].map((n) => `projects/${projectId}/history/${n}`));
+    if (p.预览图 && removedRels.has(p.预览图)) {
+      const latest = listHistory(projectId).find((h) => h.图片);
+      p.预览图 = latest ? latest.图片 : '';
+      writeProject(p);
+    }
+    preview = p.预览图 || '';
+  } catch (e) { /* 工程文件异常时忽略预览更新 */ }
+
+  return { ok: true, history: listHistory(projectId), preview };
+}
+
 function listProjects() {
   const dir = projectsDir();
   const out = [];
@@ -559,6 +602,7 @@ module.exports = {
   deleteProject,
   listProjects,
   listHistory,
+  deleteHistoryItem,
   inspectImage,
   saveUpload,
   listUploads,

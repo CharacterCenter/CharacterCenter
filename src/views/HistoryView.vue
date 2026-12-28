@@ -32,12 +32,15 @@
 
     <div v-else class="h-body">
       <div class="h-grid scroll">
-        <button
+        <div
           v-for="it in state.history"
           :key="it.id"
           class="h-card"
           :class="{ on: focus && focus.id === it.id }"
+          role="button"
+          tabindex="0"
           @click="select(it)"
+          @keydown.enter="select(it)"
         >
           <div class="h-img">
             <img v-if="it.图片" :src="cc.fileUrl(it.图片, it.id)" :alt="it.时间" loading="lazy" />
@@ -47,7 +50,12 @@
             <span class="mono">{{ it.时间 }}</span>
             <span v-if="it.耗时" class="h-dur">耗时 {{ it.耗时 }}</span>
           </div>
-        </button>
+          <button class="h-del" title="删除这条历史记录" aria-label="删除这条历史记录" @click.stop="remove(it)">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
+              <path d="M3 4.5h10M6.2 4.5V3.2h3.6v1.3M4.4 4.5l.6 8.1a1 1 0 0 0 1 .9h4a1 1 0 0 0 1-.9l.6-8.1M6.8 7v4M9.2 7v4" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+        </div>
       </div>
 
       <div class="h-detail" v-if="focus">
@@ -63,6 +71,12 @@
             导出图片
           </button>
           <button class="btn sm" @click="exportHistoryJson(focus)">导出参数 JSON</button>
+          <button class="btn sm danger" title="删除这条历史记录" @click="remove(focus)">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
+              <path d="M3 4.5h10M6.2 4.5V3.2h3.6v1.3M4.4 4.5l.6 8.1a1 1 0 0 0 1 .9h4a1 1 0 0 0 1-.9l.6-8.1M6.8 7v4M9.2 7v4" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            删除
+          </button>
         </div>
 
         <div class="d-scroll">
@@ -129,7 +143,7 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { state, go, exportHistoryImage, exportHistoryJson, notify, refreshHistory } from '../store';
+import { state, go, exportHistoryImage, exportHistoryJson, removeHistoryItem, dialog, notify, refreshHistory } from '../store';
 
 const cc = window.cc;
 const broken = ref(false);
@@ -153,6 +167,18 @@ watch(
 
 function select(it) {
   state.historyFocus = it.id;
+}
+
+async function remove(it) {
+  if (!it) return;
+  const r = await dialog({
+    title: '删除历史记录',
+    text: `确定要删除 ${it.时间 || '这条'} 的生成记录吗？\n对应的图片和参数 JSON 会一并从工程的 history 文件夹中删除，删除后无法恢复。`,
+    okText: '删除',
+    danger: true
+  });
+  if (r !== true) return;
+  await removeHistoryItem(it);
 }
 
 function openFolder() {
@@ -230,12 +256,16 @@ refreshHistory();
   padding-right: 4px;
 }
 .h-card {
+  position: relative;
+  display: block;
+  width: 100%;
   padding: 0;
   border: 1px solid var(--border-soft);
   border-radius: 2px;
   background: #252526;
   overflow: hidden;
   cursor: pointer;
+  text-align: left;
   transition: border-color 0.1s;
 }
 .h-card:hover {
@@ -244,6 +274,33 @@ refreshHistory();
 .h-card.on {
   border-color: var(--focus);
   box-shadow: 0 0 0 1px var(--focus) inset;
+}
+.h-del {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 2px;
+  background: rgba(20, 20, 20, 0.72);
+  color: #d0d0d0;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s, background 0.12s, color 0.12s, border-color 0.12s;
+}
+.h-card:hover .h-del,
+.h-card:focus-within .h-del,
+.h-del:focus-visible {
+  opacity: 1;
+}
+.h-del:hover {
+  background: rgba(241, 76, 76, 0.9);
+  border-color: rgba(241, 76, 76, 0.9);
+  color: #fff;
 }
 .h-img {
   aspect-ratio: 2 / 3;

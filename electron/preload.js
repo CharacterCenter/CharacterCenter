@@ -74,6 +74,7 @@ const api = {
   },
   history: {
     list: (projectId) => ipcRenderer.invoke('history:list', projectId),
+    remove: (payload) => ipcRenderer.invoke('history:remove', payload),
     exportImage: (payload) => ipcRenderer.invoke('history:exportImage', payload),
     exportJson: (payload) => ipcRenderer.invoke('history:exportJson', payload)
   }

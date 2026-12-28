@@ -377,7 +377,31 @@ async function onJobEvent(ev) {
   }
 }
 
-/* =============================== 历史导出 =============================== */
+/* =============================== 历史导出 / 删除 =============================== */
+export async function removeHistoryItem(item) {
+  if (!state.project || !item) return false;
+  const r = await cc.history.remove({ projectId: state.project.工程ID, id: item.id });
+  if (!r || !r.ok) {
+    notify('删除失败：' + ((r && r.message) || '未知错误'), 'error');
+    return false;
+  }
+  state.history = r.history || [];
+  if (r.preview !== undefined) {
+    state.project.预览图 = r.preview;
+    try {
+      const snap = JSON.parse(state.snapshot);
+      snap.预览图 = r.preview;
+      state.snapshot = JSON.stringify(snap);
+    } catch (e) { /* ignore */ }
+  }
+  if (state.historyFocus === item.id) {
+    const next = state.history.find((h) => h.图片) || state.history[0];
+    state.historyFocus = next ? next.id : null;
+  }
+  notify('历史记录已删除', 'success');
+  return true;
+}
+
 export async function exportHistoryImage(item) {
   const name = `${state.project.角色名}_${item.id}.png`;
   const r = await cc.history.exportImage({ rel: item.图片, name });
