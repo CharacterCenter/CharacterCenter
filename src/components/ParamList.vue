@@ -7,10 +7,16 @@
       </div>
 
       <template v-for="key in sec.keys" :key="key">
-        <!-- 服装类型：直接在列表中用下拉菜单选择 -->
+        <!-- 服装类型：与角色参数行完全一致的排版，整行点击弹出下拉选择 -->
         <div v-if="key === 'outfitType'" class="p-row sel-row">
-          <div class="sel-label">{{ CATS[key].zh }}</div>
-          <select class="p-select" :value="modeValue(state.project, key)" @change="onOutfitChange($event)">
+          <div class="p-info">
+            <div class="p-title">
+              <span>{{ CATS[key].zh }}</span>
+            </div>
+            <div class="p-value ellipsis">{{ outfitText }}</div>
+          </div>
+          <span class="modify">修改</span>
+          <select class="p-select-overlay" :value="modeValue(state.project, key)" :aria-label="CATS[key].zh" @change="onOutfitChange($event)">
             <option v-for="o in CATS[key].options" :key="o.value" :value="o.value">{{ o.value }}</option>
           </select>
         </div>
@@ -43,6 +49,11 @@ const cc = window.cc;
 const broken = reactive({});
 
 const ATTR_KEYS = ['age', 'gender'];
+
+const outfitText = computed(() => {
+  if (!state.project) return '';
+  return modeValue(state.project, 'outfitType') || '';
+});
 
 const keys = computed(() => (state.project ? visibleKeys(state.project) : []));
 const sections = computed(() => [
@@ -147,54 +158,27 @@ function hasRefine(key) {
   background: var(--bg-hover);
   border-color: #3c3c3c;
 }
-.sel-row:hover {
-  background: transparent;
-  border-color: #2b2b2b;
-}
 .sel-row {
-  cursor: default;
-  flex-direction: column;
-  align-items: stretch;
-  padding: 9px 11px;
-  gap: 6px;
-}
-.sel-row:hover {
-  background: transparent;
-  border-color: #3c3c3c;
-}
-.sel-label {
-  font-size: 13px;
-  font-weight: 600;
-  color: #e0e0e0;
-  line-height: 1.3;
-}
-.p-select {
-  width: 100%;
-  height: 30px;
-  padding: 0 28px 0 10px;
-  border: 1px solid #3a3b3e;
-  border-radius: 3px;
-  background-color: #232426;
-  color: #e7e7e7;
-  font-size: 12.5px;
-  font-family: inherit;
+  position: relative;
+  min-height: 58px;
   cursor: pointer;
-  outline: none;
-  appearance: none;
-  background-image: linear-gradient(45deg, transparent 50%, #a5a5a5 50%), linear-gradient(135deg, #a5a5a5 50%, transparent 50%);
-  background-position: calc(100% - 14px) 50%, calc(100% - 9px) 50%;
-  background-size: 5px 5px, 5px 5px;
-  background-repeat: no-repeat;
-  transition: border-color 0.1s, background-color 0.1s;
 }
-.p-select:hover {
-  border-color: #4a4b4f;
-  background-color: #2a2b2e;
-}
-.p-select:focus {
+.sel-row:focus-within {
   border-color: var(--focus);
 }
-.p-select option {
+.p-select-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  appearance: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+.p-select-overlay option {
   background: #252526;
   color: var(--text);
 }
