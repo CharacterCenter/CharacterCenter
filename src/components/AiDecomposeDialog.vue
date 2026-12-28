@@ -61,6 +61,12 @@
 
         <!-- 右侧：进度与结果 -->
         <div class="ai-right">
+          <!-- 已更换参考图但尚未生成：旧记录继续展示 -->
+          <div v-if="result && dirtySource" class="ai-pending">
+            <b>已更换参考图，尚未生成。</b>
+            下方仍展示上次的生成记录（已缓存在工程中），点击右下角「{{ state.ai.source.usePreview ? '用预览图生成' : '用新图片生成' }}」后才会被新结果覆盖。
+          </div>
+
           <!-- 错误 -->
           <div v-if="state.ai.error" class="ai-error">
             <div class="ae-title">生成失败</div>
@@ -128,9 +134,9 @@
           <!-- 完成后的提示与警告 -->
           <template v-if="result">
             <div v-if="result.analysis" class="ai-done">
-              <div class="done-title">{{ result.restored ? '上次生成的角色参数与素材（已保存在工程中）' : '已生成角色参数，已写入工程' }}</div>
+              <div class="done-title">{{ showOldStyle ? '上次生成的角色参数与素材（已缓存在工程中）' : '已生成角色参数，已写入工程' }}</div>
               <div class="done-desc">
-                <template v-if="result.restored">右侧参数与「我的上传」中的素材都已保存在工程里，下次打开仍会保留；如需更新，请选择新图片后重新生成。</template>
+                <template v-if="showOldStyle">右侧参数与「我的上传」中的素材都已保存在工程里，下次打开仍会保留；选择新图片并重新生成后才会覆盖。</template>
                 <template v-else>年龄、性别、人种、肤色、地区、身高、服装类型、腿部已按识别结果更新；已生成的素材已设为「我的上传」并选中。可在右侧参数列表里继续微调或替换。</template>
               </div>
               <div v-if="partSummary.length" class="part-lines">
@@ -152,7 +158,9 @@
         <button class="btn gh" :disabled="busy" @click="close">{{ result ? '完成' : '取消' }}</button>
         <span class="spacer"></span>
         <template v-if="result">
-          <button v-if="canStart" class="btn primary" :disabled="busy" @click="start">再次生成</button>
+          <button v-if="canStart" class="btn primary" :disabled="busy" @click="start">
+            {{ dirtySource ? (state.ai.source.usePreview ? '用预览图生成' : '用新图片生成') : '再次生成' }}
+          </button>
           <button v-else class="btn primary" :disabled="busy" @click="pickNew">选择新图片重新生成</button>
         </template>
         <button v-else class="btn primary" :disabled="!canStart" @click="start">
@@ -185,6 +193,8 @@ const result = computed(() => state.ai.result);
 const sourceUrl = computed(() => (state.ai.source && state.ai.source.url) || '');
 const sourceName = computed(() => (state.ai.source && state.ai.source.name) || '');
 const hasPreview = computed(() => !!previewRel.value && !!state.project);
+const dirtySource = computed(() => !!state.ai.sourceDirty);
+const showOldStyle = computed(() => !!result.value && (!!result.value.restored || dirtySource.value));
 const canStart = computed(() => {
   if (busy.value) return false;
   const s = state.ai.source || {};
@@ -649,6 +659,20 @@ watch(
   background: var(--err-soft);
   border-radius: 4px;
   padding: 12px 14px;
+}
+.ai-pending {
+  flex: none;
+  border: 1px solid rgba(204, 167, 0, 0.35);
+  background: rgba(204, 167, 0, 0.08);
+  border-radius: 4px;
+  padding: 9px 12px;
+  font-size: 12px;
+  color: #d7ba7d;
+  line-height: 1.65;
+}
+.ai-pending b {
+  color: #e8cf9a;
+  font-weight: 600;
 }
 .ae-title {
   font-size: 13px;

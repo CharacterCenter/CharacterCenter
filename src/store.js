@@ -34,7 +34,8 @@ export const state = reactive({
     assets: [],
     result: null,
     error: '',
-    restored: false
+    restored: false,
+    sourceDirty: false
   }
 });
 
@@ -364,6 +365,37 @@ function resetAiDialog() {
   state.ai.result = null;
   state.ai.error = '';
   state.ai.restored = false;
+  state.ai.sourceDirty = false;
+}
+
+/** 用工程里缓存的生成记录回填对话框（withSource=true 时同时恢复上次参考图） */
+function applyAiRecord(rec, withSource) {
+  state.ai.restored = true;
+  state.ai.analysis = rec.analysis;
+  state.ai.assets = rec.assets;
+  state.ai.phase = '上次生成结果';
+  state.ai.percent = 100;
+  state.ai.result = {
+    ok: true,
+    restored: true,
+    analysis: rec.analysis,
+    assets: rec.assets,
+    warnings: Array.isArray(rec.warnings) ? rec.warnings : [],
+    elapsed: rec.elapsed || 0,
+    finishedAt: rec.generatedAt || 0,
+    sourceRel: rec.sourceRel || ''
+  };
+  if (withSource && rec.sourceRel) {
+    revokeAiSourceUrl();
+    state.ai.source = {
+      path: '',
+      url: cc.fileUrl(rec.sourceRel, rec.generatedAt || ''),
+      usePreview: false,
+      persisted: true,
+      name: rec.sourceName || '上次使用的图片'
+    };
+    state.ai.sourceDirty = false;
+  }
 }
 
 export async function openAiDialog() {
@@ -381,30 +413,7 @@ export async function openAiDialog() {
   // 加载期间对话框已关闭、切换工程或开始运行：放弃回填
   if (!state.ai.open || !state.project || state.project.工程ID !== projectId || state.ai.running) return;
   if (rec && rec.analysis && Array.isArray(rec.assets)) {
-    state.ai.restored = true;
-    state.ai.analysis = rec.analysis;
-    state.ai.assets = rec.assets;
-    state.ai.phase = '上次生成结果';
-    state.ai.percent = 100;
-    state.ai.result = {
-      ok: true,
-      restored: true,
-      analysis: rec.analysis,
-      assets: rec.assets,
-      warnings: Array.isArray(rec.warnings) ? rec.warnings : [],
-      elapsed: rec.elapsed || 0,
-      finishedAt: rec.generatedAt || 0,
-      sourceRel: rec.sourceRel || ''
-    };
-    if (rec.sourceRel) {
-      state.ai.source = {
-        path: '',
-        url: cc.fileUrl(rec.sourceRel, rec.generatedAt || ''),
-        usePreview: false,
-        persisted: true,
-        name: rec.sourceName || '上次使用的图片'
-      };
-    }
+    applyAiRecord(rec, true);
     return;
   }
   if (previewRel.value) {
@@ -423,6 +432,7 @@ export function closeAiDialog() {
   resetAiDialog();
 }
 
+/** 选择新参考图：保留上次生成记录展示（记录仍缓存在工程里），只标记来源已更换 */
 export function setAiSourceFile(file) {
   if (!file) return;
   const p = cc.ai.getPath(file);
@@ -432,13 +442,8 @@ export function setAiSourceFile(file) {
   }
   revokeAiSourceUrl();
   state.ai.source = { path: p, url: URL.createObjectURL(file), usePreview: false, persisted: false, name: file.name || '参考图' };
-  state.ai.result = null;
-  state.ai.assets = [];
-  state.ai.analysis = null;
+  state.ai.sourceDirty = !!state.ai.result;
   state.ai.error = '';
-  state.ai.restored = false;
-  state.ai.phase = '';
-  state.ai.percent = 0;
 }
 
 export function useAiPreviewSource() {
@@ -451,25 +456,15 @@ export function useAiPreviewSource() {
     persisted: false,
     name: '当前工程预览图'
   };
-  state.ai.result = null;
-  state.ai.assets = [];
-  state.ai.analysis = null;
+  state.ai.sourceDirty = !!state.ai.result;
   state.ai.error = '';
-  state.ai.restored = false;
-  state.ai.phase = '';
-  state.ai.percent = 0;
 }
 
 export function clearAiSource() {
   revokeAiSourceUrl();
   state.ai.source = emptyAiSource();
-  state.ai.result = null;
-  state.ai.assets = [];
-  state.ai.analysis = null;
+  state.ai.sourceDirty = false;
   state.ai.error = '';
-  state.ai.restored = false;
-  state.ai.phase = '';
-  state.ai.percent = 0;
 }
 
 function onAiEvent(ev) {
@@ -513,6 +508,14 @@ export async function runAiDecompose() {
     state.ai.error = (r && r.message) || '生成失败';
     state.ai.phase = '';
     state.ai.percent = 0;
+    // 生成失败：工程里缓存的旧记录仍然保留，重新读回展示（不覆盖当前所选图片，方便重试）
+    try {
+      const rec = await cc.ai.getRecord(state.project.工程ID);
+      if (rec && rec.analysis && Array.isArray(rec.assets)) {
+        applyAiRecord(rec, false);
+        state.ai.sourceDirty = true;
+      }
+    } catch (e) { /* ignore */ }
     notify('生成角色参数失败：' + state.ai.error, 'error');
     return;
   }
@@ -523,6 +526,7 @@ export async function runAiDecompose() {
   state.ai.phase = '生成完成';
   state.ai.percent = 100;
   state.ai.assets = r.assets || [];
+  state.ai.sourceDirty = false;
   notify(`已生成角色参数：更新参数并写入 ${state.ai.assets.length} 个素材`, 'success');
 }
 
