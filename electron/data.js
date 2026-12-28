@@ -286,6 +286,29 @@ function writeProject(project) {
   return p;
 }
 
+/* ---------------- 图片生成角色参数：上次生成记录 ---------------- */
+function aiRecordFile(id) {
+  return path.join(projectDir(String(id)), 'ai.json');
+}
+
+function readAiRecord(id) {
+  try {
+    const file = aiRecordFile(id);
+    if (!fs.existsSync(file)) return null;
+    const rec = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return rec && typeof rec === 'object' ? rec : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function writeAiRecord(id, record) {
+  const dir = projectDir(String(id));
+  if (!fs.existsSync(dir)) throw new Error('工程不存在: ' + id);
+  fs.writeFileSync(aiRecordFile(id), JSON.stringify(record, null, 2), 'utf8');
+  return record;
+}
+
 /** 递归清理只读属性，便于 Windows 下删除（对不存在的路径静默跳过） */
 function clearReadonly(dir) {
   let entries = [];
@@ -605,6 +628,8 @@ module.exports = {
   createProject,
   readProject,
   writeProject,
+  readAiRecord,
+  writeAiRecord,
   deleteProject,
   listProjects,
   listHistory,

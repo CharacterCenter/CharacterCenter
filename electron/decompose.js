@@ -162,7 +162,7 @@ function parseJsonLoose(text) {
     try {
       return JSON.parse(fixed);
     } catch (e2) {
-      throw new Error('无法解析视觉模型返回的拆解结果');
+      throw new Error('无法解析视觉模型返回的识别结果');
     }
   }
 }
@@ -436,7 +436,7 @@ function cropFallback(imageAbs, box, dest) {
 }
 
 /* =============================== 主流程 =============================== */
-async function decompose({ project, imageAbs, settings, onEvent }) {
+async function decompose({ project, imageAbs, sourceLabel, settings, onEvent }) {
   const t0 = Date.now();
   const emit = (ev) => {
     try {
@@ -559,7 +559,7 @@ async function decompose({ project, imageAbs, settings, onEvent }) {
   }
 
   // 写回工程参数
-  emit({ type: 'progress', phase: '保存拆解结果到工程参数', percent: 98 });
+  emit({ type: 'progress', phase: '保存生成结果到工程参数', percent: 98 });
   const p = JSON.parse(JSON.stringify(project));
   p.age = analysis.age;
   p.gender = analysis.gender;
@@ -587,30 +587,66 @@ async function decompose({ project, imageAbs, settings, onEvent }) {
   }
   const saved = data.writeProject(p);
   const elapsed = (Date.now() - t0) / 1000;
-  emit({ type: 'progress', phase: '拆解完成', percent: 100 });
+  const finishedAt = Date.now();
+  const summaryAnalysis = {
+    age: analysis.age,
+    gender: analysis.gender,
+    race: analysis.race,
+    skin: analysis.skin,
+    region: analysis.region,
+    height: analysis.height,
+    outfitType: analysis.outfitType,
+    legs: analysis.legs,
+    poseDesc: analysis.poseDesc,
+    parts: PART_KEYS.map((key) => ({
+      key,
+      zh: (CATS[key] && CATS[key].zh) || key,
+      present: !!(analysis.parts[key] && analysis.parts[key].present),
+      desc: (analysis.parts[key] && analysis.parts[key].desc) || ''
+    }))
+  };
+  const summaryAssets = assets.map((a) => ({ key: a.key, zh: a.zh, rel: a.rel, file: a.file, desc: a.desc, fallback: a.fallback }));
+  const elapsedSec = Math.round(elapsed * 10) / 10;
+  const warningsOut = warnings.slice();
+
+  // 保存来源图片副本与生成记录，下次打开工程/对话框时仍可查看上次结果
+  let sourceRel = '';
+  try {
+    const srcExt = ['.jpg', '.jpeg'].includes(path.extname(imageAbs).toLowerCase()) ? '.jpg' : '.png';
+    const srcFileName = 'ai_source' + srcExt;
+    for (const old of ['ai_source.png', 'ai_source.jpg']) {
+      try { fs.unlinkSync(path.join(projectAbsDir, old)); } catch (e) { /* ignore */ }
+    }
+    fs.copyFileSync(imageAbs, path.join(projectAbsDir, srcFileName));
+    sourceRel = `projects/${projectId}/${srcFileName}`;
+  } catch (e) {
+    warningsOut.push('未能保存参考图副本，下次打开对话框可能看不到上次使用的图片');
+  }
+  try {
+    data.writeAiRecord(projectId, {
+      version: 1,
+      generatedAt: finishedAt,
+      sourceRel,
+      sourceName: sourceLabel || '参考图片',
+      analysis: summaryAnalysis,
+      assets: summaryAssets,
+      warnings: warningsOut,
+      elapsed: elapsedSec
+    });
+  } catch (e) {
+    warningsOut.push('未能保存生成记录，下次打开对话框可能看不到本次结果');
+  }
+
+  emit({ type: 'progress', phase: '生成完成', percent: 100 });
   return {
     ok: true,
     project: saved,
-    analysis: {
-      age: analysis.age,
-      gender: analysis.gender,
-      race: analysis.race,
-      skin: analysis.skin,
-      region: analysis.region,
-      height: analysis.height,
-      outfitType: analysis.outfitType,
-      legs: analysis.legs,
-      poseDesc: analysis.poseDesc,
-      parts: PART_KEYS.map((key) => ({
-        key,
-        zh: (CATS[key] && CATS[key].zh) || key,
-        present: !!(analysis.parts[key] && analysis.parts[key].present),
-        desc: (analysis.parts[key] && analysis.parts[key].desc) || ''
-      }))
-    },
-    assets: assets.map((a) => ({ key: a.key, zh: a.zh, rel: a.rel, file: a.file, desc: a.desc, fallback: a.fallback })),
-    warnings,
-    elapsed: Math.round(elapsed * 10) / 10
+    analysis: summaryAnalysis,
+    assets: summaryAssets,
+    warnings: warningsOut,
+    elapsed: elapsedSec,
+    finishedAt,
+    sourceRel
   };
 }
 

@@ -1,15 +1,15 @@
 <template>
   <div v-if="state.ai.open" class="ai-mask" @mousedown.self="onMaskClick">
-    <div class="ai-dialog" role="dialog" aria-label="AI 拆解参考图">
+    <div class="ai-dialog" role="dialog" aria-label="使用图片生成角色参数">
       <div class="ai-head">
         <div class="ai-title">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round">
             <path d="M8 1.6l1.5 3.7 3.8.4-2.9 2.6.8 3.7L8 10l-3.2 2 .8-3.7-2.9-2.6 3.8-.4z" />
           </svg>
-          AI 拆解参考图
+          使用图片生成角色参数
           <span class="tag">本地 ComfyUI</span>
         </div>
-        <div class="ai-sub">把一张角色图拆解成右侧参数，并为每个部件重绘单独的素材图，自动写入「我的上传」并选中</div>
+        <div class="ai-sub">把一张角色图识别为右侧角色参数，并为每个部件重绘单独的素材图，自动写入「我的上传」并选中</div>
         <span class="spacer"></span>
         <button class="ai-close" title="关闭" :disabled="busy" @click="close">
           <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
@@ -63,7 +63,7 @@
         <div class="ai-right">
           <!-- 错误 -->
           <div v-if="state.ai.error" class="ai-error">
-            <div class="ae-title">拆解失败</div>
+            <div class="ae-title">生成失败</div>
             <div class="ae-msg">{{ state.ai.error }}</div>
             <div class="ae-hint">请检查 ComfyUI 服务器与模型后重试；下方「我的上传」中已有素材不受影响。</div>
           </div>
@@ -119,18 +119,19 @@
                 <rect x="4" y="14" width="7" height="5" rx="2" />
               </svg>
             </div>
-            <div class="idle-title">选好图片后点击「开始拆解」</div>
+            <div class="idle-title">选好图片后点击「开始生成」</div>
             <div class="idle-desc">
-              如果是刚刚生成的角色图，可以直接使用「当前预览图」；也可以选择任意一张本地角色图片。拆解完成后右侧参数会自动更新，所有素材都会出现在「我的上传」里并处于选中状态。
+              如果是刚刚生成的角色图，可以直接使用「当前预览图」；也可以选择任意一张本地角色图片。生成完成后右侧参数会自动更新，所有素材都会出现在「我的上传」里并处于选中状态。
             </div>
           </div>
 
           <!-- 完成后的提示与警告 -->
           <template v-if="result">
             <div v-if="result.analysis" class="ai-done">
-              <div class="done-title">拆解完成，已写入工程参数</div>
+              <div class="done-title">{{ result.restored ? '上次生成的角色参数与素材（已保存在工程中）' : '已生成角色参数，已写入工程' }}</div>
               <div class="done-desc">
-                年龄、性别、人种、肤色、地区、身高、服装类型、腿部已按识别结果更新；已生成的素材已设为「我的上传」并选中。可在右侧参数列表里继续微调或替换。
+                <template v-if="result.restored">右侧参数与「我的上传」中的素材都已保存在工程里，下次打开仍会保留；如需更新，请选择新图片后重新生成。</template>
+                <template v-else>年龄、性别、人种、肤色、地区、身高、服装类型、腿部已按识别结果更新；已生成的素材已设为「我的上传」并选中。可在右侧参数列表里继续微调或替换。</template>
               </div>
               <div v-if="partSummary.length" class="part-lines">
                 <div v-for="p in partSummary" :key="p.key" class="part-line" :class="{ off: !p.present }">
@@ -150,10 +151,13 @@
       <div class="ai-foot">
         <button class="btn gh" :disabled="busy" @click="close">{{ result ? '完成' : '取消' }}</button>
         <span class="spacer"></span>
-        <button v-if="result" class="btn primary" :disabled="busy" @click="start">再次拆解</button>
+        <template v-if="result">
+          <button v-if="canStart" class="btn primary" :disabled="busy" @click="start">再次生成</button>
+          <button v-else class="btn primary" :disabled="busy" @click="pickNew">选择新图片重新生成</button>
+        </template>
         <button v-else class="btn primary" :disabled="!canStart" @click="start">
           <i v-if="busy" class="spin light"></i>
-          {{ busy ? '拆解中…' : '开始拆解' }}
+          {{ busy ? '生成中…' : '开始生成' }}
         </button>
       </div>
     </div>
@@ -181,7 +185,11 @@ const result = computed(() => state.ai.result);
 const sourceUrl = computed(() => (state.ai.source && state.ai.source.url) || '');
 const sourceName = computed(() => (state.ai.source && state.ai.source.name) || '');
 const hasPreview = computed(() => !!previewRel.value && !!state.project);
-const canStart = computed(() => !busy.value && (!!sourceUrl.value || !!(state.ai.source && state.ai.source.path)));
+const canStart = computed(() => {
+  if (busy.value) return false;
+  const s = state.ai.source || {};
+  return !!(s.path || (s.usePreview && previewRel.value));
+});
 
 const analysisChips = computed(() => {
   const a = state.ai.analysis;
@@ -232,6 +240,11 @@ function usePreview() {
 
 function clearSource() {
   clearAiSource();
+  if (fileInput.value) fileInput.value.click();
+}
+
+function pickNew() {
+  if (busy.value) return;
   if (fileInput.value) fileInput.value.click();
 }
 

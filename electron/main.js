@@ -431,10 +431,18 @@ function registerIpc() {
     }
   });
 
-  /* ---- AI 拆解参考图（本地 ComfyUI：视觉识别 + H3 重绘单品素材） ---- */
+  /* ---- 使用图片生成角色参数（本地 ComfyUI：视觉识别 + H3 重绘单品素材） ---- */
+  ipcMain.handle('ai:getRecord', async (_e, projectId) => {
+    try {
+      if (!projectId) return null;
+      return data.readAiRecord(String(projectId));
+    } catch (e) {
+      return null;
+    }
+  });
   ipcMain.handle('ai:decompose', async (_e, payload) => {
     try {
-      const { projectId, imagePath, imageRel } = payload || {};
+      const { projectId, imagePath, imageRel, sourceName } = payload || {};
       if (!projectId) return { ok: false, message: '缺少工程信息' };
       let abs = '';
       if (imageRel) abs = data.toAbs(String(imageRel));
@@ -447,6 +455,7 @@ function registerIpc() {
       const result = await decompose.decompose({
         project,
         imageAbs: abs,
+        sourceLabel: sourceName ? String(sourceName) : '',
         settings,
         onEvent: (ev) => {
           if (mainWindow && !mainWindow.isDestroyed()) {
