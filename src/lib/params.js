@@ -84,7 +84,7 @@ export function isMissing(project, key) {
 }
 
 /** 参数当前值的展示文字 */
-export function valueText(project, presets, key) {
+export function valueText(project, presets, key, poses) {
   const c = CATS[key];
   if (!c) return '';
   if (c.kind === 'image') {
@@ -94,6 +94,10 @@ export function valueText(project, presets, key) {
       return p ? p.name : '预设已丢失';
     }
     if (v.类型 === '上传') return baseName(v.项) || '未选择';
+    if (v.类型 === '动作库') {
+      const p = Array.isArray(poses) ? poses.find((x) => String(x.id) === String(v.项)) : null;
+      return p ? p.name : '动作已丢失';
+    }
     return c.noneLabel || '无';
   }
   if (c.kind === 'mode') return modeValue(project, key);
@@ -112,6 +116,7 @@ export function valueSource(project, key) {
     const v = imageValue(project, key);
     if (v.类型 === '预设') return '预设';
     if (v.类型 === '上传') return '上传';
+    if (v.类型 === '动作库') return '动作库';
     return '';
   }
   return '';

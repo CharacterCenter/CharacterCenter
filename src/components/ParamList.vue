@@ -101,7 +101,7 @@
               <span v-if="hasRefine(key)" class="tag mini">微调</span>
               <span v-if="isMissing(state.project, key)" class="tag mini warn-tag">必选</span>
             </div>
-            <div class="p-value ellipsis" :class="{ missing: isMissing(state.project, key) }">{{ valueText(state.project, state.presets, key) }}</div>
+            <div class="p-value ellipsis" :class="{ missing: isMissing(state.project, key) }">{{ valueText(state.project, state.presets, key, state.poses) }}</div>
           </div>
           <span class="modify">修改</span>
         </button>
@@ -206,6 +206,10 @@ function thumbOf(key) {
   if (v.类型 === '上传' && v.项) {
     return cc.fileUrl(`projects/${state.project.工程ID}/${v.项}`);
   }
+  if (v.类型 === '动作库' && v.项) {
+    const p = state.poses.find((x) => String(x.id) === String(v.项));
+    return p && p.preview ? cc.fileUrl(p.preview, p.updatedAt) : '';
+  }
   return '';
 }
 
@@ -218,6 +222,7 @@ function glyph(key) {
   if (c.kind === 'image') {
     const v = imageValue(state.project, key);
     if (v.类型 === '上传') return '?';
+    if (v.类型 === '动作库') return '动';
     return '无';
   }
   return c.zh.slice(0, 1);

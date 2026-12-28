@@ -222,7 +222,7 @@ function normalizeProject(p) {
     if (c.kind === 'image') {
       const v = p[key];
       p[key] = {
-        类型: ['预设', '上传', '无'].includes(v.类型) ? v.类型 : '无',
+        类型: ['预设', '上传', '动作库', '无'].includes(v.类型) ? v.类型 : '无',
         项: typeof v.项 === 'string' ? v.项 : (typeof v.项 === 'number' ? String(v.项) : ''),
         微调: typeof v.微调 === 'string' ? v.微调 : ''
       };

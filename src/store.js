@@ -93,6 +93,7 @@ export async function bootstrap() {
   state.info = await cc.app.info();
   state.settings = await cc.settings.get();
   state.presets = await cc.presets.getAll();
+  state.poses = await cc.poses.list();
   state.recent = await cc.projects.list();
   if (!eventsBound) {
     eventsBound = true;

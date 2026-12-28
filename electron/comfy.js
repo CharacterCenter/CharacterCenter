@@ -8,6 +8,7 @@ const crypto = require('crypto');
 const WebSocket = require('ws');
 const data = require('./data');
 const presets = require('./presets');
+const posesLib = require('./poses');
 
 const CATS = data.CATS;
 const GEN_TIMEOUT = 10 * 60 * 1000;
@@ -406,6 +407,13 @@ function resolveImageParam(project, key) {
     res.abs = fs.existsSync(abs) ? abs : '';
     res.name = path.basename(v.项);
     if (!res.abs) res.name = '素材文件缺失';
+  } else if (v.类型 === '动作库' && v.项) {
+    const p = posesLib.find(v.项);
+    res.source = 'poseLib';
+    res.presetId = String(v.项);
+    res.name = p ? p.name : '动作已删除';
+    res.abs = p && p.abs ? p.abs : '';
+    if (p && !p.abs) res.name = '动作缺少预览图';
   } else {
     res.source = 'none';
     res.tags = c.noneTags || '';

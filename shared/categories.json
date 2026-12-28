@@ -227,7 +227,7 @@
       "allowNone": true,
       "noneLabel": "不指定",
       "noneTags": "standing, full body, looking at viewer",
-      "hint": "姿势参考图（会作为 OpenPose 控制输入到工作流）"
+      "hint": "姿势参考图，可选预设列表、我的上传，或动作库中自己用 3D 人偶摆出的动作"
     }
   }
 }

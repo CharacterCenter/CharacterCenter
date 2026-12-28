@@ -23,6 +23,9 @@
           <button class="tab" :class="{ on: tab === 'upload' }" @click="tab = 'upload'">
             我的上传 <span class="cnt">{{ uploads.length }}</span>
           </button>
+          <button v-if="isPose" class="tab" :class="{ on: tab === 'poseLib' }" @click="openPoseLibTab">
+            动作库 <span class="cnt">{{ poses.length }}</span>
+          </button>
         </div>
 
         <div v-if="tab === 'preset'" class="grid">
@@ -52,7 +55,7 @@
           </div>
         </div>
 
-        <div v-else class="grid">
+        <div v-else-if="tab === 'upload'" class="grid">
           <button class="tile add" @click="doUpload">
             <div class="tile-img add">
               <svg width="20" height="20" viewBox="0 0 16 16"><path d="M8 2.5v11M2.5 8h11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
@@ -76,9 +79,38 @@
           </button>
         </div>
 
+        <div v-else class="grid">
+          <button
+            v-for="p in poses"
+            :key="p.id"
+            class="tile"
+            :class="{ sel: draft.类型 === '动作库' && String(draft.项) === String(p.id) }"
+            :title="p.name"
+            @click="selectPose(p)"
+          >
+            <div class="tile-img">
+              <img v-if="p.preview" :src="cc.fileUrl(p.preview, p.updatedAt)" :alt="p.name" loading="lazy" />
+              <span v-else class="no-prev">暂无预览图</span>
+              <i class="check" v-if="draft.类型 === '动作库' && String(draft.项) === String(p.id)">✓</i>
+            </div>
+            <div class="tile-name ellipsis">{{ p.name }}</div>
+          </button>
+          <button class="tile add" @click="openPoseLibrary">
+            <div class="tile-img add">
+              <svg width="20" height="20" viewBox="0 0 16 16"><path d="M8 2.5v11M2.5 8h11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+              <span>新建动作</span>
+            </div>
+            <div class="tile-name">去动作库</div>
+          </button>
+        </div>
+
         <div v-if="tab === 'upload'" class="empty-tip" :class="{ span: uploads.length > 0 }">
           <template v-if="!uploads.length">还没有上传过参考图。点击「上传参考图」添加，图片会被校验格式（jpg / png）并自动重命名，保存到工程文件夹下的「{{ c.dir }}」目录。</template>
           <template v-else>上传的参考图保存在工程文件夹的「{{ c.dir }}」目录，可在不同工程中重复选用本工程已上传的素材。</template>
+        </div>
+        <div v-else-if="tab === 'poseLib'" class="empty-tip" :class="{ span: poses.length > 0 }">
+          <template v-if="!poses.length">动作库还没有动作。点击「新建动作」进入 3D 人偶摆姿页，保存后生成的预览图会自动出现在这里，可直接作为本工程的姿势参考。</template>
+          <template v-else>这里是你自己在「编辑 → 动作库」中创建的动作。选中后会把该动作的 3D 人偶预览图作为姿势参考输入到生成流程；修改动作库里的动作后这里会同步更新。</template>
         </div>
 
         <div class="field refine">
@@ -129,8 +161,8 @@
 </template>
 
 <script setup>
-import { reactive, ref, computed, watch } from 'vue';
-import { state, cancelEdit, confirmParam, confirmOutput, pickUpload, notify } from '../store';
+import { reactive, ref, computed, watch, onMounted } from 'vue';
+import { state, cancelEdit, confirmParam, confirmOutput, pickUpload, notify, go, refreshPoses } from '../store';
 import { CATS, imageValue, modeValue, presetList } from '../lib/params';
 
 const props = defineProps({ paramKey: { type: String, required: true } });
@@ -161,6 +193,10 @@ const kindLabel = computed(() => {
 const draft = reactive({ 类型: '无', 项: '', 微调: '' });
 const pick = ref('');
 const tab = ref('preset');
+// 动作参数记住上次停留的标签页，方便从动作库新建动作返回后继续在「动作库」里挑选
+let poseTab = 'preset';
+
+const isPose = computed(() => key.value === 'pose');
 
 function initFromProject() {
   const k = key.value;
@@ -174,16 +210,27 @@ function initFromProject() {
     draft.类型 = v.类型;
     draft.项 = v.项;
     draft.微调 = v.微调;
-    tab.value = v.类型 === '上传' ? 'upload' : 'preset';
+    if (k === 'pose') {
+      tab.value = v.类型 === '上传' ? 'upload' : v.类型 === '动作库' ? 'poseLib' : poseTab || 'preset';
+    } else {
+      tab.value = v.类型 === '上传' ? 'upload' : 'preset';
+    }
   } else {
     pick.value = cat.kind === 'mode' ? modeValue(state.project, k) : state.project[k];
   }
 }
 initFromProject();
 watch(key, initFromProject);
+watch(tab, (v) => {
+  if (isPose.value) poseTab = v;
+});
+onMounted(() => {
+  if (isPose.value) refreshPoses();
+});
 
 const presets = computed(() => presetList(state.presets, state.project ? state.project.角色类型 : 'person', key.value));
 const uploads = computed(() => state.uploads[key.value] || []);
+const poses = computed(() => state.poses || []);
 
 function selectNone() {
   draft.类型 = '无';
@@ -196,6 +243,17 @@ function selectPreset(p) {
 function selectUpload(u) {
   draft.类型 = '上传';
   draft.项 = u.文件;
+}
+function selectPose(p) {
+  draft.类型 = '动作库';
+  draft.项 = p.id;
+}
+function openPoseLibTab() {
+  tab.value = 'poseLib';
+  refreshPoses();
+}
+function openPoseLibrary() {
+  go('poses');
 }
 async function doUpload() {
   const file = await pickUpload(key.value);
@@ -363,6 +421,12 @@ async function confirm() {
   background: #1c1c1c;
   color: #8b8b8b;
   font-size: 12.5px;
+  padding: 0 6px;
+  text-align: center;
+}
+.no-prev {
+  font-size: 11.5px;
+  color: #7a7a7a;
   padding: 0 6px;
   text-align: center;
 }

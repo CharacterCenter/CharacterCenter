@@ -114,6 +114,16 @@ function list() {
   return readIndex();
 }
 
+/** 按 id 查找动作，并附带预览图的绝对路径（无预览图时 abs 为空） */
+function find(id) {
+  const key = String(id || '');
+  if (!key) return null;
+  const item = readIndex().find((x) => x.id === key);
+  if (!item) return null;
+  const abs = path.join(root, item.id, 'preview.png');
+  return Object.assign({}, item, { abs: fs.existsSync(abs) ? abs : '' });
+}
+
 /** 新建或更新动作（带 id 为更新，否则新建） */
 function save(payload) {
   const p = payload && typeof payload === 'object' ? payload : {};
@@ -171,6 +181,7 @@ module.exports = {
   init,
   dir,
   list,
+  find,
   save,
   rename,
   remove

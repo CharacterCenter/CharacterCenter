@@ -212,7 +212,7 @@
                 <span class="pv-refno mono">&lt;Picture {{ r.index }}&gt;</span>
                 <span class="pv-refzh">{{ r.zh }}</span>
                 <span class="pv-refname ellipsis" :title="r.name">{{ r.name || '—' }}</span>
-                <span class="tag mini">{{ r.source === '上传' ? '我的上传' : '预设' }}</span>
+                <span class="tag mini">{{ refSourceText(r.source) }}</span>
               </div>
             </div>
             <div v-else class="pv-none">
@@ -264,7 +264,12 @@ const outSize = computed(() => (state.project && state.project.输出尺寸) || 
 const outType = computed(() => (state.project && state.project.输出选择) || '全身正视图');
 
 // 顶部栏动作选择：点击后在右侧侧边栏用参数修改页选择（带姿势参考图预览）
-const poseText = computed(() => valueText(state.project, state.presets, 'pose'));
+const poseText = computed(() => valueText(state.project, state.presets, 'pose', state.poses));
+
+const SOURCE_TEXT = { preset: '预设', upload: '我的上传', poseLib: '动作库', missing: '已丢失' };
+function refSourceText(src) {
+  return SOURCE_TEXT[src] || '预设';
+}
 
 // 当前预览图的实际像素尺寸（高宽比）
 const dims = ref(null);
