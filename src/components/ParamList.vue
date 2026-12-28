@@ -8,9 +8,16 @@
 
       <template v-for="key in sec.keys" :key="key">
         <!-- 服装类型：独立标题 + 标题下方的下拉框 -->
-        <div v-if="key === 'outfitType'" class="outfit-block">
-          <div class="pl-title outfit-title">{{ CATS[key].zh }}</div>
+        <div v-if="key === 'outfitType'" class="select-block">
+          <div class="pl-title selector-title">{{ CATS[key].zh }}</div>
           <select class="p-select" :value="modeValue(state.project, key)" :aria-label="CATS[key].zh" @change="onOutfitChange($event)">
+            <option v-for="o in CATS[key].options" :key="o.value" :value="o.value">{{ o.value }}</option>
+          </select>
+        </div>
+        <!-- 性别：与服装类型一致的下拉菜单 -->
+        <div v-else-if="key === 'gender'" class="select-block">
+          <div class="pl-title selector-title">{{ CATS[key].zh }}</div>
+          <select class="p-select" :value="state.project.gender" :aria-label="CATS[key].zh" @change="onGenderChange($event)">
             <option v-for="o in CATS[key].options" :key="o.value" :value="o.value">{{ o.value }}</option>
           </select>
         </div>
@@ -143,6 +150,10 @@ function onOutfitChange(e) {
   setQuickValue('outfitType', e.target.value);
 }
 
+function onGenderChange(e) {
+  setQuickValue('gender', e.target.value);
+}
+
 function hasRefine(key) {
   const c = CATS[key];
   if (!c || c.kind !== 'image') return false;
@@ -193,11 +204,14 @@ function hasRefine(key) {
   background: var(--bg-hover);
   border-color: #3c3c3c;
 }
-.outfit-block {
+.select-block {
   display: flex;
   flex-direction: column;
   gap: 7px;
   padding: 6px 2px 8px;
+}
+.selector-title {
+  padding: 0;
 }
 .range-row {
   cursor: default;
@@ -246,9 +260,6 @@ function hasRefine(key) {
   font-size: 10px;
   color: #6b6b6b;
   font-family: var(--mono);
-}
-.outfit-title {
-  padding: 0;
 }
 .p-select {
   width: 100%;
