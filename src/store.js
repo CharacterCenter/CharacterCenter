@@ -1,5 +1,5 @@
 import { reactive, computed } from 'vue';
-import { CATS, ORDER, imageValue, isMissing } from './lib/params';
+import { CATS, ORDER, imageValue, isMissing, isMinorAge } from './lib/params';
 
 const cc = window.cc;
 
@@ -282,6 +282,12 @@ export async function confirmParam(key, value) {
   } else {
     state.project[key] = value;
   }
+  // 未成年角色不允许使用仅限成年的服装类型，自动回退到上下服装
+  if (key === 'age' && isMinorAge(state.project.age)) {
+    const cur = state.project.outfitType && state.project.outfitType.项;
+    const opt = CATS.outfitType.options.find((o) => o.value === cur);
+    if (opt && opt.adultOnly) state.project.outfitType = { 类型: '选项', 项: '上下服装' };
+  }
   state.activeParam = null;
   await saveProject(true);
 }
@@ -290,8 +296,18 @@ export async function confirmParam(key, value) {
 export async function setQuickValue(key, value) {
   if (!state.project) return;
   const c = CATS[key];
-  if (c.kind === 'mode') state.project[key] = { 类型: '选项', 项: value };
-  else state.project[key] = value;
+  if (c.kind === 'mode') {
+    if (key === 'outfitType' && isMinorAge(state.project.age)) {
+      const opt = c.options.find((o) => o.value === value);
+      if (opt && opt.adultOnly) {
+        notify('当前年龄段不允许选择「' + value + '」，请先选择成年年龄段', 'error');
+        return;
+      }
+    }
+    state.project[key] = { 类型: '选项', 项: value };
+  } else {
+    state.project[key] = value;
+  }
   await saveProject(true);
 }
 

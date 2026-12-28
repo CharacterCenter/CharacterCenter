@@ -11,7 +11,7 @@
         <div v-if="key === 'outfitType'" class="select-block">
           <div class="pl-title selector-title">{{ CATS[key].zh }}</div>
           <select class="p-select" :value="modeValue(state.project, key)" :aria-label="CATS[key].zh" @change="onOutfitChange($event)">
-            <option v-for="o in CATS[key].options" :key="o.value" :value="o.value">{{ o.value }}</option>
+            <option v-for="o in CATS[key].options" :key="o.value" :value="o.value" :disabled="o.adultOnly && minorAge">{{ o.value }}</option>
           </select>
         </div>
         <!-- 性别：与服装类型一致的下拉菜单 -->
@@ -72,8 +72,8 @@
 
 <script setup>
 import { computed, reactive } from 'vue';
-import { state, startEdit, setQuickValue } from '../store';
-import { CATS, visibleKeys, valueText, imageValue, findPreset, isMissing, modeValue } from '../lib/params';
+import { state, startEdit, setQuickValue, notify } from '../store';
+import { CATS, visibleKeys, valueText, imageValue, findPreset, isMissing, modeValue, isMinorAge } from '../lib/params';
 
 const cc = window.cc;
 const broken = reactive({});
@@ -146,7 +146,15 @@ function glyph(key) {
   return c.zh.slice(0, 1);
 }
 
+const minorAge = computed(() => isMinorAge(state.project && state.project.age));
+
 function onOutfitChange(e) {
+  const opt = CATS.outfitType.options.find((o) => o.value === e.target.value);
+  if (opt && opt.adultOnly && minorAge.value) {
+    notify('当前年龄段不允许选择「' + opt.value + '」，请先选择成年年龄段', 'error');
+    e.target.value = modeValue(state.project, 'outfitType');
+    return;
+  }
   setQuickValue('outfitType', e.target.value);
 }
 

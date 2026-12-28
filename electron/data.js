@@ -147,6 +147,12 @@ function writeSettings(patch) {
 }
 
 /* ---------------- 参数默认值 ---------------- */
+function isMinorAgeValue(age) {
+  const opts = (CATS.categories.age && CATS.categories.age.options) || [];
+  const opt = opts.find((o) => o.value === age);
+  return !!(opt && opt.minor);
+}
+
 function defaultParamValue(key) {
   const c = CATS.categories[key];
   if (!c) return '';
@@ -231,6 +237,12 @@ function normalizeProject(p) {
       if (c.max !== undefined) n = Math.min(Number(c.max), n);
       p[key] = Math.round(n);
     }
+  }
+  // 未成年角色不允许使用仅限成年的服装类型
+  if (isMinorAgeValue(p.age)) {
+    const cur = p.outfitType && p.outfitType.项;
+    const opt = ((CATS.categories.outfitType && CATS.categories.outfitType.options) || []).find((o) => o.value === cur);
+    if (opt && opt.adultOnly) p.outfitType = { 类型: '选项', 项: '上下服装' };
   }
   if (p.预览图 === undefined) p.预览图 = '';
   if (!p.更新时间) p.更新时间 = p.创建时间;

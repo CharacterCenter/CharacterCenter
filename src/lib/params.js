@@ -4,6 +4,12 @@ export const CATS = schema.categories;
 export const ORDER = schema.order;
 export const TYPE_TEXT = { person: '真人', cg: 'CG' };
 
+export function isMinorAge(age) {
+  const c = CATS.age;
+  const opt = c && c.options && c.options.find((o) => o.value === age);
+  return !!(opt && opt.minor);
+}
+
 export function isVisible(project, key) {
   const c = CATS[key];
   if (!c || !c.dependsOn) return true;
