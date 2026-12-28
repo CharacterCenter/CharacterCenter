@@ -15,24 +15,31 @@
       </button>
     </div>
 
-    <div class="p-bar">
-      <div class="seg">
-        <button class="seg-btn" :class="{ on: type === 'person' }" @click="type = 'person'">真人 person</button>
-        <button class="seg-btn" :class="{ on: type === 'cg' }" @click="type = 'cg'">CG cg</button>
-      </div>
-      <div class="cats">
-        <button v-for="c in cats" :key="c.key" class="cat" :class="{ on: catKey === c.key }" @click="catKey = c.key">
-          {{ c.zh }} <span class="cnt">{{ countOf(c.key) }}</span>
-        </button>
-      </div>
-      <span class="spacer"></span>
-      <button class="btn primary sm" @click="importImage">
-        <svg width="13" height="13" viewBox="0 0 16 16"><path d="M8 2.5v11M2.5 8h11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
-        导入预设图片
-      </button>
-    </div>
+    <div class="p-body">
+      <aside class="p-side">
+        <div class="side-label">物料分类</div>
+        <div class="cats">
+          <button v-for="c in cats" :key="c.key" class="cat" :class="{ on: catKey === c.key }" @click="catKey = c.key">
+            <span class="cat-name">{{ c.zh }}</span>
+            <span class="cnt">{{ countOf(c.key) }}</span>
+          </button>
+        </div>
+      </aside>
 
-    <div class="p-scroll scroll">
+      <div class="p-main">
+        <div class="p-bar">
+          <div class="seg">
+            <button class="seg-btn" :class="{ on: type === 'person' }" @click="type = 'person'">真人 person</button>
+            <button class="seg-btn" :class="{ on: type === 'cg' }" @click="type = 'cg'">CG cg</button>
+          </div>
+          <span class="spacer"></span>
+          <button class="btn primary sm" @click="importImage">
+            <svg width="13" height="13" viewBox="0 0 16 16"><path d="M8 2.5v11M2.5 8h11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+            导入预设图片
+          </button>
+        </div>
+
+        <div class="p-scroll scroll">
       <div v-if="totalPresets === 0" class="first-run">
         <div class="fr-title">本地还没有任何预设</div>
         <div class="fr-desc">
@@ -78,6 +85,8 @@
         </button>
       </div>
       <div v-if="!list.length" class="empty-tip">该分类还没有预设参考图，点击「导入预设图片」添加第一张。</div>
+        </div>
+      </div>
     </div>
 
     <!-- 编辑弹层 -->
@@ -213,12 +222,40 @@ async function remove(p) {
   font-weight: 600;
   color: #e7e7e7;
 }
+.p-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 20px;
+  padding-top: 14px;
+}
+.p-side {
+  flex: none;
+  width: 188px;
+  overflow-y: auto;
+  padding-right: 14px;
+  border-right: 1px solid var(--border-soft);
+}
+.side-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1.2px;
+  color: var(--text-3);
+  margin: 2px 0 8px 10px;
+}
+.p-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
 .p-bar {
   flex: none;
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 10px 0 12px;
+  padding: 0 0 12px;
   flex-wrap: wrap;
 }
 .seg {
@@ -246,22 +283,24 @@ async function remove(p) {
 }
 .cats {
   display: flex;
-  gap: 4px;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 2px;
 }
 .cat {
-  height: 26px;
-  padding: 0 9px;
-  border-radius: 2px;
-  border: 1px solid var(--border-soft);
+  height: 36px;
+  width: 100%;
+  padding: 0 10px;
+  border: none;
+  border-radius: 3px;
   background: transparent;
   color: var(--text-2);
-  font-size: 12px;
+  font-size: 12.5px;
   cursor: pointer;
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 6px;
-  transition: border-color 0.1s, color 0.1s, background 0.1s;
+  gap: 8px;
+  text-align: left;
+  transition: color 0.1s, background 0.1s;
 }
 .cat:hover {
   color: #e7e7e7;
@@ -270,15 +309,23 @@ async function remove(p) {
 .cat.on {
   color: #fff;
   background: var(--accent-soft);
-  border-color: var(--focus);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.cat-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .cat .cnt {
+  margin-left: auto;
+  flex: none;
   font-size: 10.5px;
   color: var(--text-3);
   background: rgba(255, 255, 255, 0.08);
   border-radius: 2px;
-  padding: 0 4px;
-  line-height: 15px;
+  padding: 0 5px;
+  line-height: 16px;
 }
 .cat.on .cnt {
   color: #cfe6fb;
