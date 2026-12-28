@@ -14,6 +14,35 @@
             <option v-for="o in CATS[key].options" :key="o.value" :value="o.value">{{ o.value }}</option>
           </select>
         </div>
+        <!-- 身高：滑块自由拖动设置 -->
+        <div v-else-if="key === 'height'" class="p-row range-row">
+          <div class="p-info">
+            <div class="range-head">
+              <div class="p-title">
+                <span>{{ CATS[key].zh }}</span>
+              </div>
+              <div class="range-val">
+                <span class="mono">{{ heightValue }}</span>
+                <span class="range-unit">{{ CATS[key].unit || 'cm' }}</span>
+              </div>
+            </div>
+            <input
+              class="height-range"
+              type="range"
+              :min="CATS[key].min"
+              :max="CATS[key].max"
+              :step="CATS[key].step || 1"
+              :value="heightValue"
+              :aria-label="CATS[key].zh"
+              @input="onHeightInput($event)"
+              @change="onHeightChange($event)"
+            />
+            <div class="range-scale">
+              <span>{{ CATS[key].min }}</span>
+              <span>{{ CATS[key].max }}</span>
+            </div>
+          </div>
+        </div>
         <button v-else class="p-row" @click="startEdit(key)">
           <div class="p-thumb" :class="{ empty: !thumbOf(key) }">
             <img v-if="thumbOf(key) && !broken[thumbKey(key)]" :src="thumbOf(key)" :alt="key" @error="onErr(thumbKey(key))" />
@@ -42,22 +71,39 @@ import { CATS, visibleKeys, valueText, imageValue, findPreset, isMissing, modeVa
 const cc = window.cc;
 const broken = reactive({});
 
-const ATTR_KEYS = ['age', 'gender'];
+const ATTR_KEYS = ['age', 'gender', 'height'];
 
 const keys = computed(() => (state.project ? visibleKeys(state.project) : []));
 const sections = computed(() => [
   {
     title: '角色属性',
-    sub: '角色的基础设定：年龄与性别',
+    sub: '角色的基础设定：年龄、性别与身高',
     keys: keys.value.filter((k) => ATTR_KEYS.includes(k))
   },
   {
-    title: '角色参数',
+    title: '头部参数',
     sub: '点击「修改」配置对应外观，确认后自动保存',
-    // 动作由左侧顶部栏的「动作选择」控制，不再放在角色参数列表中
+    // 动作由左侧顶部栏的「动作选择」控制，不再放在头部参数列表中
     keys: keys.value.filter((k) => !ATTR_KEYS.includes(k) && k !== 'pose')
   }
 ]);
+
+const heightValue = computed(() => {
+  if (!state.project) return 0;
+  const c = CATS.height;
+  const n = Number(state.project.height);
+  return Number.isFinite(n) ? n : Number(c.default ?? c.min ?? 0);
+});
+
+function onHeightInput(e) {
+  if (!state.project) return;
+  state.project.height = Number(e.target.value);
+}
+
+function onHeightChange(e) {
+  if (!state.project) return;
+  setQuickValue('height', Number(e.target.value));
+}
 
 function thumbKey(key) {
   const v = imageValue(state.project, key);
@@ -152,6 +198,54 @@ function hasRefine(key) {
   flex-direction: column;
   gap: 7px;
   padding: 6px 2px 8px;
+}
+.range-row {
+  cursor: default;
+  align-items: stretch;
+}
+.range-row:hover {
+  background: transparent;
+  border-color: #3c3c3c;
+}
+.range-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.range-head .p-title {
+  margin-bottom: 0;
+}
+.range-val {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  color: #d7d7d7;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+}
+.range-unit {
+  font-size: 10.5px;
+  font-weight: 400;
+  color: var(--text-3);
+}
+.height-range {
+  display: block;
+  width: 100%;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.range-scale {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 2px;
+  font-size: 10px;
+  color: #6b6b6b;
+  font-family: var(--mono);
 }
 .outfit-title {
   padding: 0;

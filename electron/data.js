@@ -153,6 +153,7 @@ function defaultParamValue(key) {
   if (c.kind === 'image') return { 类型: '无', 项: '', 微调: '' };
   if (c.kind === 'select') return c.default !== undefined ? c.default : c.options[0].value;
   if (c.kind === 'mode') return { 类型: '选项', 项: c.options[0].value };
+  if (c.kind === 'range') return Number(c.default !== undefined ? c.default : c.min || 0);
   return '';
 }
 
@@ -223,6 +224,13 @@ function normalizeProject(p) {
     if (c.kind === 'mode' && typeof p[key] !== 'object') p[key] = { 类型: '选项', 项: String(p[key]) };
     // 旧版选项值（如年龄的 幼年/少年/…）自动换算为新版选项值
     if (c.kind === 'select' && c.legacy && c.legacy[p[key]] !== undefined) p[key] = c.legacy[p[key]];
+    if (c.kind === 'range') {
+      let n = Number(p[key]);
+      if (!Number.isFinite(n)) n = Number(c.default !== undefined ? c.default : c.min || 0);
+      if (c.min !== undefined) n = Math.max(Number(c.min), n);
+      if (c.max !== undefined) n = Math.min(Number(c.max), n);
+      p[key] = Math.round(n);
+    }
   }
   if (p.预览图 === undefined) p.预览图 = '';
   if (!p.更新时间) p.更新时间 = p.创建时间;

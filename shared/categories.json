@@ -2,6 +2,7 @@
   "order": [
     "age",
     "gender",
+    "height",
     "headwear",
     "hairstyle",
     "face",
@@ -65,6 +66,21 @@
         "老年": "60-100岁"
       },
       "hint": "角色的年龄段"
+    },
+    "height": {
+      "zh": "身高",
+      "kind": "range",
+      "min": 120,
+      "max": 220,
+      "step": 1,
+      "default": 170,
+      "unit": "cm",
+      "tags": [
+        { "max": 149, "text": "petite, very short stature" },
+        { "max": 161, "text": "short stature" },
+        { "min": 189, "text": "tall stature, long legs" }
+      ],
+      "hint": "拖动滑块设置角色身高（厘米）"
     },
     "face": {
       "zh": "脸",

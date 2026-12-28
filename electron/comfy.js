@@ -480,6 +480,18 @@ function buildPrompt({ project, settings, engine }) {
       const opt = c.options.find((o) => o.value === cur) || c.options[0];
       if (opt && opt.tags) parts.push(opt.tags);
       usedParams[c.zh] = { 类型: '选项', 项: cur };
+    } else if (c.kind === 'range') {
+      const n = Number(value);
+      const rules = Array.isArray(c.tags) ? c.tags : [];
+      for (const rule of rules) {
+        const minOk = rule.min === undefined || n >= Number(rule.min);
+        const maxOk = rule.max === undefined || n <= Number(rule.max);
+        if (minOk && maxOk && rule.text) {
+          parts.push(rule.text);
+          break;
+        }
+      }
+      usedParams[c.zh] = { 值: Number.isFinite(n) ? n : c.default, 单位: c.unit || '' };
     }
   }
 

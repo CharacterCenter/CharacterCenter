@@ -79,6 +79,10 @@ export function valueText(project, presets, key) {
     return c.noneLabel || '无';
   }
   if (c.kind === 'mode') return modeValue(project, key);
+  if (c.kind === 'range') {
+    const n = project[key];
+    return `${n === undefined || n === null || n === '' ? c.default ?? c.min : n}${c.unit ? ' ' + c.unit : ''}`;
+  }
   const v = project[key];
   if (!v && c.required) return c.placeholder || '请选择';
   return v || '';
