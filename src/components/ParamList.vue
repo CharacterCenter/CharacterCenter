@@ -6,29 +6,43 @@
         <div class="pl-sub muted">{{ sec.sub }}</div>
       </div>
 
-      <button v-for="key in sec.keys" :key="key" class="p-row" @click="startEdit(key)">
-        <div class="p-thumb" :class="{ empty: !thumbOf(key) }">
-          <img v-if="thumbOf(key) && !broken[thumbKey(key)]" :src="thumbOf(key)" :alt="key" @error="onErr(thumbKey(key))" />
-          <span v-else class="glyph">{{ glyph(key) }}</span>
-        </div>
-        <div class="p-info">
-          <div class="p-title">
-            <span>{{ CATS[key].zh }}</span>
-            <span v-if="hasRefine(key)" class="tag mini">微调</span>
-            <span v-if="isMissing(state.project, key)" class="tag mini warn-tag">必选</span>
+      <template v-for="key in sec.keys" :key="key">
+        <!-- 服装类型：直接在列表中用下拉菜单选择 -->
+        <div v-if="key === 'outfitType'" class="p-row sel-row">
+          <div class="p-thumb">
+            <span class="glyph">{{ glyph(key) }}</span>
           </div>
-          <div class="p-value ellipsis" :class="{ missing: isMissing(state.project, key) }">{{ valueText(state.project, state.presets, key) }}</div>
+          <div class="p-info">
+            <div class="p-title"><span>{{ CATS[key].zh }}</span></div>
+            <select class="p-select" :value="modeValue(state.project, key)" @change="onOutfitChange($event)">
+              <option v-for="o in CATS[key].options" :key="o.value" :value="o.value">{{ o.value }}</option>
+            </select>
+          </div>
         </div>
-        <span class="modify">修改</span>
-      </button>
+        <button v-else class="p-row" @click="startEdit(key)">
+          <div class="p-thumb" :class="{ empty: !thumbOf(key) }">
+            <img v-if="thumbOf(key) && !broken[thumbKey(key)]" :src="thumbOf(key)" :alt="key" @error="onErr(thumbKey(key))" />
+            <span v-else class="glyph">{{ glyph(key) }}</span>
+          </div>
+          <div class="p-info">
+            <div class="p-title">
+              <span>{{ CATS[key].zh }}</span>
+              <span v-if="hasRefine(key)" class="tag mini">微调</span>
+              <span v-if="isMissing(state.project, key)" class="tag mini warn-tag">必选</span>
+            </div>
+            <div class="p-value ellipsis" :class="{ missing: isMissing(state.project, key) }">{{ valueText(state.project, state.presets, key) }}</div>
+          </div>
+          <span class="modify">修改</span>
+        </button>
+      </template>
     </template>
   </div>
 </template>
 
 <script setup>
 import { computed, reactive } from 'vue';
-import { state, startEdit } from '../store';
-import { CATS, visibleKeys, valueText, imageValue, findPreset, isMissing } from '../lib/params';
+import { state, startEdit, setQuickValue } from '../store';
+import { CATS, visibleKeys, valueText, imageValue, findPreset, isMissing, modeValue } from '../lib/params';
 
 const cc = window.cc;
 const broken = reactive({});
@@ -84,6 +98,10 @@ function glyph(key) {
   return c.zh.slice(0, 1);
 }
 
+function onOutfitChange(e) {
+  setQuickValue('outfitType', e.target.value);
+}
+
 function hasRefine(key) {
   const c = CATS[key];
   if (!c || c.kind !== 'image') return false;
@@ -133,6 +151,47 @@ function hasRefine(key) {
 .p-row:hover {
   background: var(--bg-hover);
   border-color: #3c3c3c;
+}
+.sel-row:hover {
+  background: transparent;
+  border-color: #2b2b2b;
+}
+.sel-row {
+  cursor: default;
+}
+.sel-row .p-title {
+  margin-bottom: 0;
+}
+.p-select {
+  width: 100%;
+  height: 28px;
+  margin-top: 3px;
+  padding: 0 26px 0 9px;
+  border: 1px solid #3a3b3e;
+  border-radius: 3px;
+  background-color: #232426;
+  color: #e7e7e7;
+  font-size: 12.5px;
+  font-family: inherit;
+  cursor: pointer;
+  outline: none;
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, #a5a5a5 50%), linear-gradient(135deg, #a5a5a5 50%, transparent 50%);
+  background-position: calc(100% - 14px) 50%, calc(100% - 9px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  transition: border-color 0.1s, background-color 0.1s;
+}
+.p-select:hover {
+  border-color: #4a4b4f;
+  background-color: #2a2b2e;
+}
+.p-select:focus {
+  border-color: var(--focus);
+}
+.p-select option {
+  background: #252526;
+  color: var(--text);
 }
 .p-thumb {
   width: 42px;
