@@ -367,6 +367,7 @@ function assertAdultOnlyParams(project) {
 
 function isDependencyMet(project, dep) {
   if (!dep) return true;
+  if (Array.isArray(dep)) return dep.some((d) => isDependencyMet(project, d));
   const v = project[dep.key];
   const cur = v && typeof v === 'object' ? v.项 : v;
   return cur === dep.value;
@@ -375,11 +376,8 @@ function isDependencyMet(project, dep) {
 function activeKeys(project) {
   return CATS.order.filter((key) => {
     const c = CATS.categories[key];
-    if (c.hideWhen) {
-      const hv = project[c.hideWhen.key];
-      const hcur = hv && typeof hv === 'object' ? hv.项 : hv;
-      if (hcur === c.hideWhen.value) return false;
-    }
+    if (c.hideWhen && isDependencyMet(project, c.hideWhen)) return false;
+    if (c.alsoShowWhen && isDependencyMet(project, c.alsoShowWhen)) return true;
     if (c.dependsOn && !isDependencyMet(project, c.dependsOn)) return false;
     return true;
   });
@@ -493,6 +491,8 @@ function buildPrompt({ project, settings, engine }) {
   }
 
   const parts = [quality];
+  const outfitVal = project.outfitType && typeof project.outfitType === 'object' ? project.outfitType.项 : project.outfitType;
+  const isNude = outfitVal === '裸体';
 
   for (const key of keys) {
     const c = CATS.categories[key];
@@ -500,7 +500,11 @@ function buildPrompt({ project, settings, engine }) {
     if (c.kind === 'image') {
       const r = resolveImageParam(project, key);
       details[key] = r;
-      const tagsText = [r.tags, r.refine].filter((s) => s && s.trim()).join(', ');
+      let tagsText = [r.tags, r.refine].filter((s) => s && s.trim()).join(', ');
+      // 裸体搭配腿部穿着（如连裤袜、丝袜）时，明确只穿腿部衣物
+      if (key === 'legsWear' && isNude && r.source !== 'none' && tagsText) {
+        tagsText = `wearing only legwear, ${tagsText}`;
+      }
       if (tagsText) parts.push(tagsText);
       usedParams[c.zh] = {
         类型: (value && value.类型) || '无',

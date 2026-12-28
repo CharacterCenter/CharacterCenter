@@ -15,12 +15,19 @@ function rawValue(project, key) {
   return v && typeof v === 'object' ? v.项 : v;
 }
 
+function valueMatches(project, dep) {
+  if (!dep) return true;
+  if (Array.isArray(dep)) return dep.some((d) => rawValue(project, d.key) === d.value);
+  return rawValue(project, dep.key) === dep.value;
+}
+
 export function isVisible(project, key) {
   const c = CATS[key];
   if (!c) return true;
-  if (c.hideWhen && rawValue(project, c.hideWhen.key) === c.hideWhen.value) return false;
+  if (c.hideWhen && valueMatches(project, c.hideWhen)) return false;
+  if (c.alsoShowWhen && valueMatches(project, c.alsoShowWhen)) return true;
   if (!c.dependsOn) return true;
-  return rawValue(project, c.dependsOn.key) === c.dependsOn.value;
+  return valueMatches(project, c.dependsOn);
 }
 
 export function visibleKeys(project) {

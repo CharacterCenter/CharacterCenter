@@ -103,9 +103,9 @@
       "options": [
         { "value": "上下服装", "tags": "" },
         { "value": "连体服装", "tags": "" },
-        { "value": "裸体", "tags": "nude, naked, bare body, no clothes", "adultOnly": true }
+        { "value": "裸体", "tags": "nude, naked, bare body", "adultOnly": true }
       ],
-      "hint": "上下服装 = 上衣 + 下衣；连体服装 = 裙子；裸体仅限成年角色使用"
+      "hint": "上下服装 = 上衣 + 下衣；连体服装 = 裙子；裸体仅限成年角色使用，可继续搭配腿部穿着"
     },
     "top": {
       "zh": "上身服装",
@@ -159,8 +159,8 @@
       "noneLabel": "无（裸腿）",
       "noneTags": "bare legs",
       "dependsOn": { "key": "legs", "value": "有腿部可视" },
-      "hideWhen": { "key": "outfitType", "value": "裸体" },
-      "hint": "丝袜、长袜等腿部穿着"
+      "alsoShowWhen": { "key": "outfitType", "value": "裸体" },
+      "hint": "丝袜、连裤袜、长袜等腿部穿着；裸体时也可单独搭配"
     },
     "shoes": {
       "zh": "鞋子",
