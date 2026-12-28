@@ -78,7 +78,9 @@
       "tags": [
         { "max": 149, "text": "petite, very short stature" },
         { "max": 161, "text": "short stature" },
-        { "min": 189, "text": "tall stature, long legs" }
+        { "max": 177, "text": "average height" },
+        { "max": 188, "text": "tall stature" },
+        { "min": 189, "text": "very tall stature, long legs" }
       ],
       "hint": "拖动滑块设置角色身高（厘米）"
     },

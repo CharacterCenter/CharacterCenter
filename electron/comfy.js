@@ -482,16 +482,18 @@ function buildPrompt({ project, settings, engine }) {
       usedParams[c.zh] = { 类型: '选项', 项: cur };
     } else if (c.kind === 'range') {
       const n = Number(value);
+      const h = Number.isFinite(n) ? n : Number(c.default);
+      if (Number.isFinite(h)) parts.push(`height ${h} ${c.unit || 'cm'}`);
       const rules = Array.isArray(c.tags) ? c.tags : [];
       for (const rule of rules) {
-        const minOk = rule.min === undefined || n >= Number(rule.min);
-        const maxOk = rule.max === undefined || n <= Number(rule.max);
+        const minOk = rule.min === undefined || h >= Number(rule.min);
+        const maxOk = rule.max === undefined || h <= Number(rule.max);
         if (minOk && maxOk && rule.text) {
           parts.push(rule.text);
           break;
         }
       }
-      usedParams[c.zh] = { 值: Number.isFinite(n) ? n : c.default, 单位: c.unit || '' };
+      usedParams[c.zh] = { 值: h, 单位: c.unit || '' };
     }
   }
 
