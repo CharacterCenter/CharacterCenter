@@ -425,6 +425,23 @@ function projectMegapixels(project, fallback) {
   return Number(fallback) > 0 ? Number(fallback) : 2;
 }
 
+/** 三视图需要横向排版，H3 使用 16:9 宽画幅 */
+function effectiveAspectRatio(project, h) {
+  if (project && project.输出选择 === '三视图') return '16:9 (Widescreen)';
+  return h.aspectRatio;
+}
+
+/** SD1.5 分辨率：三视图时确保为横向画幅 */
+function effectiveSamplerDims(project, s) {
+  let w = Number(s.width) || 512;
+  let h = Number(s.height) || 512;
+  if (project && project.输出选择 === '三视图' && w <= h) {
+    if (w === h) w = Math.round((w * 1.5) / 64) * 64;
+    else [w, h] = [h, w];
+  }
+  return { w, h };
+}
+
 /**
  * 生成提示词 + 生成工作流所需的参考图
  * engine: 'h3' | 'sd15'
@@ -432,13 +449,24 @@ function projectMegapixels(project, fallback) {
 function buildPrompt({ project, settings, engine }) {
   const type = project.角色类型 === 'cg' ? 'cg' : 'person';
   const isH3 = engine === 'h3';
+  const isTurnaround = project.输出选择 === '三视图';
   const keys = activeKeys(project);
   const details = {};
   const usedParams = {};
   const refs = { pose: null, appearance: null };
 
   let quality;
-  if (type === 'cg') {
+  if (isTurnaround) {
+    if (type === 'cg') {
+      quality = isH3
+        ? 'character turnaround reference sheet, three full-body views of the same character side by side from left to right: front view, side profile view and back view, anime style, clean cel shading, clean lineart, vibrant colors, detailed eyes, plain light gray background, consistent character design, entire figures visible from head to toe, no text, no labels, no watermark'
+        : 'masterpiece, best quality, anime style illustration, cel shading, clean lineart, vibrant colors, detailed eyes, character turnaround sheet, three views of the same character side by side: front view, side view, back view, full body, simple background';
+    } else {
+      quality = isH3
+        ? 'character turnaround reference sheet, three full-body views of the same character side by side from left to right: front view, side profile view and back view, photorealistic, natural skin texture, soft even studio lighting, plain light gray studio background, consistent identity and outfit, entire figures visible from head to toe, sharp focus, ultra detailed, no text, no labels, no watermark'
+        : 'masterpiece, best quality, photorealistic, realistic photo, raw photo, natural skin texture, soft studio lighting, character turnaround sheet, three views of the same character side by side: front view, side view, back view, full body, simple gray background, 8k, ultra detailed';
+    }
+  } else if (type === 'cg') {
     quality = isH3
       ? 'full-body character reference illustration, anime style, clean cel shading, clean lineart, vibrant colors, detailed eyes, plain light gray background, entire figure visible from head to toe, no text, no watermark'
       : 'masterpiece, best quality, anime style illustration, cel shading, clean lineart, vibrant colors, detailed eyes, full body, simple background';
@@ -517,14 +545,25 @@ function buildPrompt({ project, settings, engine }) {
 
   const extraPos = (settings.prompt && settings.prompt.extraPositive) || '';
   if (extraPos.trim()) parts.push(extraPos.trim());
+  if (isTurnaround) {
+    parts.push('single horizontal image, exactly three full-body views of the same character arranged side by side from left to right: front view on the left, side profile view in the middle, back view on the right, equal scale, same outfit and hairstyle in all three views, consistent proportions, plain background, no text, no labels');
+  }
 
   let positive = parts.join(', ').replace(/\s*,\s*/g, ', ').replace(/(,\s*)+/g, ', ').trim();
   if (h3Refs.length) {
     const desc = h3Refs.map((r, i) => `<Picture ${i + 1}> is the ${H3_REF_LABELS[r.key] || r.zh + ' reference'}`).join('; ');
-    positive =
-      `Generate a new full-body character reference image guided by the attached reference pictures: ${desc}. ` +
-      `Keep the character's identity, hairstyle, clothing and accessories consistent with the reference pictures and follow this description: ` +
-      positive;
+    if (isTurnaround) {
+      positive =
+        `Generate a new character turnaround reference sheet guided by the attached reference pictures: ${desc}. ` +
+        `The output is ONE landscape image containing exactly three full-body views of the same character side by side from left to right: front view (left), side profile view (middle), back view (right). ` +
+        `Keep the character's identity, hairstyle, clothing and accessories consistent across all three views and with the reference pictures. Follow this description: ` +
+        positive;
+    } else {
+      positive =
+        `Generate a new full-body character reference image guided by the attached reference pictures: ${desc}. ` +
+        `Keep the character's identity, hairstyle, clothing and accessories consistent with the reference pictures and follow this description: ` +
+        positive;
+    }
   }
   let negative = '';
   // MiniMax H3 Image 以 CFG=1 采样，没有负面提示词，避免的内容已写进正向提示词
@@ -552,7 +591,8 @@ function buildWorkflow({ prompt, settings, project, uploads, seed }) {
   wf['1'] = { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: m.checkpoint } };
   wf['2'] = { class_type: 'CLIPTextEncode', inputs: { text: prompt.positive, clip: ['1', 1] } };
   wf['3'] = { class_type: 'CLIPTextEncode', inputs: { text: prompt.negative, clip: ['1', 1] } };
-  wf['4'] = { class_type: 'EmptyLatentImage', inputs: { width: s.width, height: s.height, batch_size: 1 } };
+  const sdDims = effectiveSamplerDims(project, s);
+  wf['4'] = { class_type: 'EmptyLatentImage', inputs: { width: sdDims.w, height: sdDims.h, batch_size: 1 } };
 
   let pos = ['2', 0];
   let neg = ['3', 0];
@@ -658,7 +698,7 @@ function buildH3Workflow({ prompt, settings, project, seed, uploads = [], megapi
     '1': { class_type: 'UNETLoader', inputs: { unet_name: h.unet, weight_dtype: 'default' } },
     '2': { class_type: 'CLIPLoader', inputs: { clip_name: h.clip, type: 'minimax', device: 'default' } },
     '3': { class_type: 'VAELoader', inputs: { vae_name: h.vae } },
-    '4': { class_type: 'ResolutionSelector', inputs: { aspect_ratio: h.aspectRatio, megapixels: mp, multiple: 32 } }
+    '4': { class_type: 'ResolutionSelector', inputs: { aspect_ratio: effectiveAspectRatio(project, h), megapixels: mp, multiple: 32 } }
   };
   // 参考图节点（LoadImage）按顺序挂到 Conditioning 的动态图像输入 images.image_n
   uploads.forEach((up, i) => {
@@ -796,7 +836,7 @@ async function generate({ project, settings, onUpdate }) {
       种子: seed,
       步数: h.steps,
       CFG: 1,
-      画幅比例: h.aspectRatio,
+      画幅比例: effectiveAspectRatio(project, h),
       输出尺寸: `${project.输出尺寸 || '2K'}（${mp} MP）`,
       采样器: h.samplerName,
       调度器: h.scheduler,
@@ -809,13 +849,14 @@ async function generate({ project, settings, onUpdate }) {
   } else {
     const needPose = settings.model.poseControl && prompt.refs.pose;
     const needRef = settings.model.refControl && prompt.refs.appearance;
+    const dims = effectiveSamplerDims(project, settings.sampler);
     samplerMeta = {
       生成方案: 'SD1.5 + ControlNet',
       种子: seed,
       步数: settings.sampler.steps,
       CFG: settings.sampler.cfg,
-      宽度: settings.sampler.width,
-      高度: settings.sampler.height,
+      宽度: dims.w,
+      高度: dims.h,
       采样器: settings.sampler.samplerName,
       调度器: settings.sampler.scheduler,
       检查点: settings.model.checkpoint,
