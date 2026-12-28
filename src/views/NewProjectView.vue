@@ -133,9 +133,6 @@ onMounted(() => {
   max-width: 100%;
   margin: 0 auto;
   background: #252526;
-  border: 1px solid #343537;
-  border-top: 3px solid #0078d4;
-  border-radius: 6px;
 }
 
 /* ---------- 头部 ---------- */
@@ -330,7 +327,6 @@ onMounted(() => {
   padding: 15px 28px;
   border-top: 1px solid #2e2f31;
   background: #212224;
-  border-radius: 0 0 5px 5px;
 }
 .loc {
   display: flex;
