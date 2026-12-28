@@ -125,14 +125,13 @@ onMounted(() => {
 .new-wrap {
   height: 100%;
   overflow-y: auto;
-  padding: 36px 24px 40px;
+  padding: 44px 40px 48px;
   background: var(--bg);
 }
 .panel {
   width: 800px;
   max-width: 100%;
   margin: 0 auto;
-  background: #252526;
 }
 
 /* ---------- 头部 ---------- */
@@ -140,8 +139,7 @@ onMounted(() => {
   display: flex;
   align-items: flex-start;
   gap: 16px;
-  padding: 24px 28px 22px;
-  border-bottom: 1px solid #2e2f31;
+  padding: 0 0 26px;
 }
 .mark {
   width: 48px;
@@ -177,7 +175,7 @@ onMounted(() => {
 
 /* ---------- 表单 ---------- */
 .panel-body {
-  padding: 22px 28px 24px;
+  padding: 0;
 }
 .block + .block {
   margin-top: 22px;
@@ -213,28 +211,28 @@ onMounted(() => {
 }
 .name-input {
   width: 100%;
-  height: 44px;
-  padding: 0 14px;
-  border: 1px solid #3a3b3e;
+  height: 46px;
+  padding: 0 16px;
+  border: none;
   border-radius: 4px;
-  background: #1a1b1d;
+  background: #26272a;
   color: #ffffff;
   font-size: 15px;
   font-family: inherit;
   outline: none;
   caret-color: #4fc1ff;
-  transition: border-color 0.12s, background 0.12s;
+  transition: background 0.12s, box-shadow 0.12s;
 }
 .name-input::placeholder {
   color: #676767;
   font-size: 14px;
 }
 .name-input:hover {
-  border-color: #4a4b4f;
+  background: #2c2d31;
 }
 .name-input:focus {
-  border-color: #4fc1ff;
-  background: #1c1d1f;
+  background: #2f3034;
+  box-shadow: inset 0 -2px 0 #0078d4;
 }
 .hint {
   margin-top: 8px;
@@ -249,21 +247,19 @@ onMounted(() => {
 }
 .type-card {
   display: block;
-  padding: 15px 16px 16px;
-  border: 1px solid #38393c;
+  padding: 18px 18px 17px;
+  border: none;
   border-radius: 6px;
-  background: #1f2022;
+  background: #26272a;
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.12s, background 0.12s;
+  transition: background 0.12s;
 }
 .type-card:hover {
-  border-color: #4a4b4f;
-  background: #232426;
+  background: #2c2d31;
 }
 .type-card.active {
-  border-color: #4fc1ff;
-  background: #1d2a33;
+  background: #1f3340;
 }
 .tc-top {
   display: flex;
@@ -324,9 +320,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 15px 28px;
-  border-top: 1px solid #2e2f31;
-  background: #212224;
+  padding: 30px 0 0;
 }
 .loc {
   display: flex;
