@@ -435,7 +435,7 @@ const H3_REF_LABELS = {
   skirt: 'dress / skirt reference',
   legsWear: 'legwear reference',
   shoes: 'shoes reference',
-  pose: "pose reference (match its body pose, stance and camera angle only; do not copy the person's identity or clothing from it)"
+  pose: "pose reference (a 3D pose mannequin; copy its exact body pose, action, torso lean, arm and leg positions only; ignore the mannequin material, style and background, and do not copy the mannequin's identity or clothing)"
 };
 
 /** 工程「输出尺寸」预设（2K / 1K）对应的目标像素面积（MP） */
@@ -504,9 +504,11 @@ function cardLayoutPrompt(project, details) {
       'Row 3: a wide panel spanning two columns showing the shoes side by side like a clean product shot with the label 「鞋子」, and one panel labeled 「配色色卡」 with five vertical rectangular color swatches in a single row showing the exact main colors of the outfit.';
   }
 
+  const hasPoseRef = !!(details.pose && details.pose.abs);
+  const poseText = hasPoseRef ? 'same body pose as the pose reference picture (not a neutral standing pose)' : 'same relaxed standing pose';
   return (
     'ONE landscape character reference card in a clean editorial layout, divided into a large LEFT section and a narrower RIGHT section. ' +
-    'LEFT section (about 56% of the width): three equal-scale full-body views of the same character standing side by side on a plain light gray background, entire figure visible from head to toe: front view on the left, side profile view in the middle, back view on the right, same outfit, same hairstyle, same relaxed standing pose, consistent proportions. ' +
+    `LEFT section (about 56% of the width): three equal-scale full-body views of the same character standing side by side on a plain light gray background, entire figure visible from head to toe: front view on the left, side profile view in the middle, back view on the right, same outfit, same hairstyle, ${poseText}, consistent proportions. ` +
     'RIGHT section (about 44% of the width): a neat 3-column grid of rectangular detail panels with thin light gray borders and small dark gray Chinese labels in the top-left corner of each panel. ' +
     layout +
     ' All right-side items are cleanly isolated on the same plain light gray background, matching exactly the character on the left with consistent colors, materials, patterns and details in every panel. ' +
@@ -518,7 +520,7 @@ function cardLayoutPrompt(project, details) {
  * 生成提示词 + 生成工作流所需的参考图
  * engine: 'h3' | 'sd15'
  */
-function buildPrompt({ project, settings, engine }) {
+function buildPrompt({ project, settings, engine, poseBootstrap }) {
   assertAdultOnlyParams(project);
   const type = project.角色类型 === 'cg' ? 'cg' : 'person';
   const isH3 = engine === 'h3';
@@ -561,6 +563,7 @@ function buildPrompt({ project, settings, engine }) {
   }
 
   const parts = [quality];
+  const lookBits = [];
   const outfitVal = project.outfitType && typeof project.outfitType === 'object' ? project.outfitType.项 : project.outfitType;
   const isNude = outfitVal === '裸体';
 
@@ -576,6 +579,7 @@ function buildPrompt({ project, settings, engine }) {
         tagsText = `wearing only legwear, ${tagsText}`;
       }
       if (tagsText) parts.push(tagsText);
+      if (tagsText && key !== 'pose') lookBits.push(tagsText);
       usedParams[c.zh] = {
         类型: (value && value.类型) || '无',
         项: (value && value.项) || '',
@@ -617,21 +621,48 @@ function buildPrompt({ project, settings, engine }) {
   }
 
   // MiniMax H3：有实际图片文件的参考图按固定顺序接入工作流（对应提示词里的 <Picture n>）
+  const bootAbs =
+    poseBootstrap && poseBootstrap.abs && fs.existsSync(poseBootstrap.abs) ? String(poseBootstrap.abs) : '';
+  const bootDescRaw = poseBootstrap && poseBootstrap.desc ? String(poseBootstrap.desc).replace(/\s+/g, ' ').trim() : '';
+  const bootDesc = bootDescRaw
+    ? bootDescRaw
+        .replace(/^the person\b/i, 'the character')
+        // 去掉「从侧面看到」之类的朝向描述，否则模型只会把动作套到对应那一个视图
+        .replace(/\b(the character|the person|they|she|he)?\s*(is|are)?\s*(seen|viewed|shot)\s+(from|in)\s+(the\s+)?(side|front|back|behind|profile)[^,.;]*[,;]?\s*/gi, '')
+        .replace(/\b(in|a)\s+(side|profile|front|back)\s+(view|angle)\b[,;]?\s*/gi, '')
+        .replace(/\.\s+/g, ', ')
+        .replace(/,\s+([A-Z])/g, (m, ch) => ', ' + ch.toLowerCase())
+        .replace(/\.+$/, '')
+        .replace(/^[,;\s]+/, '')
+        .replace(/^./, (ch) => ch.toLowerCase())
+    : '';
   const h3Refs = [];
   if (isH3) {
-    for (const key of keys) {
-      const c = CATS.categories[key];
-      if (c.kind !== 'image') continue;
-      const d = details[key];
-      if (d && d.abs && fs.existsSync(d.abs)) {
-        h3Refs.push({ key, category: key, zh: c.zh, name: d.name || '', source: d.source, abs: d.abs });
+    if (bootAbs) {
+      // 两阶段模式：第 1 步已经用全部素材生成了摆好动作的角色图，第 2 步只以它作参考，避免多图稀释动作约束
+      h3Refs.push({
+        key: 'poseBoot',
+        category: 'pose',
+        zh: '动作',
+        name: (poseBootstrap && poseBootstrap.name) || '动作参考图',
+        source: 'poseBootstrap',
+        abs: bootAbs
+      });
+    } else {
+      for (const key of keys) {
+        const c = CATS.categories[key];
+        if (c.kind !== 'image') continue;
+        const d = details[key];
+        if (d && d.abs && fs.existsSync(d.abs)) {
+          h3Refs.push({ key, category: key, zh: c.zh, name: d.name || '', source: d.source, abs: d.abs });
+        }
       }
+      h3Refs.sort((a, b) => {
+        const ia = H3_REF_PRIORITY.indexOf(a.key);
+        const ib = H3_REF_PRIORITY.indexOf(b.key);
+        return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+      });
     }
-    h3Refs.sort((a, b) => {
-      const ia = H3_REF_PRIORITY.indexOf(a.key);
-      const ib = H3_REF_PRIORITY.indexOf(b.key);
-      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
-    });
   }
 
   const extraPos = (settings.prompt && settings.prompt.extraPositive) || '';
@@ -645,24 +676,77 @@ function buildPrompt({ project, settings, engine }) {
 
   let positive = parts.join(', ').replace(/\s*,\s*/g, ', ').replace(/(,\s*)+/g, ', ').trim();
   if (h3Refs.length) {
-    const desc = h3Refs.map((r, i) => `<Picture ${i + 1}> is the ${H3_REF_LABELS[r.key] || r.zh + ' reference'}`).join('; ');
+    const poseIdx = h3Refs.findIndex((r) => r.key === 'pose');
+    const bootIdx = h3Refs.findIndex((r) => r.key === 'poseBoot');
+    const posePic = poseIdx >= 0 ? poseIdx + 1 : 0;
+    const bootPic = bootIdx >= 0 ? bootIdx + 1 : 0;
+    const desc = h3Refs
+      .map((r, i) => {
+        if (r.key === 'poseBoot') {
+          return `<Picture ${i + 1}> is the character (same identity, hairstyle and outfit) in the EXACT body pose required for all three full-body views${bootDesc ? `: ${bootDesc}` : ''}; copy that exact body pose, torso lean and limb positions into the output views; do not change it to a neutral standing pose`;
+        }
+        if (r.key === 'pose') {
+          // 三视图 / 角色卡自带多机位，不能要求参考图机位一致，只约束姿势本身
+          const cam = !isTurnaround && !isCard ? ' and camera angle' : '';
+          const what =
+            r.source === 'poseLib'
+              ? 'a 3D pose mannequin used ONLY as the body pose reference (ignore its mannequin material, style and background)'
+              : 'the pose reference picture';
+          return `<Picture ${i + 1}> is ${what}: copy its exact body pose, action, torso lean and limb positions${cam}; do not copy its identity or clothing`;
+        }
+        return `<Picture ${i + 1}> is the ${H3_REF_LABELS[r.key] || r.zh + ' reference'}`;
+      })
+      .join('; ');
+    // 选了动作（尤其是动作库的 3D 人偶）时，必须压过「三视图 = 自然站立」的默认倾向
+    let poseRule = '';
+    if (bootPic) {
+      const dText = bootDesc ? ` (${bootDesc})` : '';
+      poseRule = isTurnaround
+        ? ` All three views must reproduce the EXACT body pose of the character in <Picture ${bootPic}>${dText} (same action, torso lean and arm/leg positions in the front, side and back view); do not replace it with a neutral standing pose.`
+        : ` In the three full-body views on the left of the card, the character must reproduce the EXACT body pose of the character in <Picture ${bootPic}>${dText} (same action, torso lean and limb positions); do not replace it with a neutral standing pose.`;
+    } else if (posePic) {
+      poseRule = isTurnaround
+        ? ` All three views must use the EXACT SAME body pose shown in <Picture ${posePic}> as the character (same action, torso lean and arm/leg positions in the front, side and back view); do not replace it with a neutral standing pose.`
+        : isCard
+          ? ` In every full-body view the character must use the EXACT SAME body pose shown in <Picture ${posePic}> (same action, torso lean and limb positions); do not replace it with a neutral standing pose.`
+          : ` The character must hold the exact body pose and action shown in <Picture ${posePic}> (same torso lean and limb positions), not a neutral standing pose.`;
+    }
     if (isTurnaround) {
       positive =
         `Generate a new character turnaround reference sheet guided by the attached reference pictures: ${desc}. ` +
-        `The output is ONE landscape image containing exactly three full-body views of the same character side by side from left to right: front view (left), side profile view (middle), back view (right). ` +
-        `Keep the character's identity, hairstyle, clothing and accessories consistent across all three views and with the reference pictures. Follow this description: ` +
+        `The output is ONE landscape image containing exactly three full-body views of the same character side by side from left to right: front view (left), side profile view (middle), back view (right).` +
+        poseRule +
+        ` Keep the character's identity, hairstyle, clothing and accessories consistent across all three views and with the reference pictures. Follow this description: ` +
         positive;
     } else if (isCard) {
       positive =
         `Generate a new multi-panel character reference card guided by the attached reference pictures: ${desc}. ` +
-        `The output is ONE landscape 3:2 image following the exact character-card layout and panel content described below. ` +
-        `Keep the character's identity, hairstyle, clothing and accessories consistent with the reference pictures and across the full-body views and detail panels. Follow this description: ` +
+        `The output is ONE landscape 3:2 image following the exact character-card layout and panel content described below.` +
+        poseRule +
+        ` Keep the character's identity, hairstyle, clothing and accessories consistent with the reference pictures and across the full-body views and detail panels. Follow this description: ` +
         positive;
     } else {
       positive =
-        `Generate a new full-body character reference image guided by the attached reference pictures: ${desc}. ` +
-        `Keep the character's identity, hairstyle, clothing and accessories consistent with the reference pictures and follow this description: ` +
+        `Generate a new full-body character reference image guided by the attached reference pictures: ${desc}.` +
+        poseRule +
+        ` Keep the character's identity, hairstyle, clothing and accessories consistent with the reference pictures and follow this description: ` +
         positive;
+    }
+    if (bootPic && isTurnaround) {
+      // 用已经摆好动作的人物图生成三视图时，改用更短、动作约束更集中的提示词（模型对长提示词里的动作约束遵循较差）
+      const look = lookBits
+        .filter((s) => s && !/^no\s/i.test(s.trim()))
+        .slice(0, 4)
+        .join(', ');
+      positive =
+        `Create a character turnaround reference sheet of the exact character in <Picture ${bootPic}>: three full-body views side by side from left to right on a plain light gray studio background, front view on the left, side profile view in the middle, back view on the right. ` +
+        `All three views must show the same character in the EXACT same body pose as <Picture ${bootPic}>${bootDesc ? ': ' + bootDesc : ''}. ` +
+        `Keep the same face, hairstyle, body proportions and outfit as <Picture ${bootPic}>${look ? ' (' + look + ')' : ''}. ` +
+        (type === 'cg'
+          ? 'Anime style, clean cel shading, clean lineart, vibrant colors, detailed eyes, '
+          : 'Photorealistic, natural skin texture, soft even studio lighting, ') +
+        'entire figures visible from head to toe, no text, no labels, no watermark. ' +
+        `Do not make the character stand straight; keep the dynamic pose in every view — the front, side and back views must all repeat the same body pose as <Picture ${bootPic}>.`;
     }
   }
   let negative = '';
@@ -838,6 +922,67 @@ function formatElapsed(ms) {
   return s >= 60 ? `${m + 1} 分 0 秒` : `${m} 分 ${s} 秒`;
 }
 
+/* =============================== 动作姿势文字描述（视觉模型） =============================== */
+const POSE_DESC_PROMPT = `You are given a photo of a person. In ONE concise English sentence (at most 28 words), describe ONLY the body mechanics of the pose: torso lean, both arm positions, both legs (which leg is raised or bent and which foot supports the body), and the overall action such as running, stepping, jumping, sitting, kneeling or standing. Do not mention which way the body faces the camera, whether it is seen from the front, side or back, clothing, colors, background, hairstyle or identity. Output only the sentence.`;
+
+/**
+ * 用本地视觉模型（TextGenerate + qwen3.5 9B）读一张人物图并给出姿势的英文描述
+ * 失败或服务器不满足条件时返回空字符串（不影响主流程）
+ */
+async function describePoseImage(cfg, models, settings, imageName) {
+  try {
+    const ai = (settings && settings.ai) || {};
+    const model = ai.vlmModel || 'qwen3.5_9b_w4a8_gptq.safetensors';
+    const type = ai.vlmClipType || 'qwen_image';
+    if (!models || !Array.isArray(models.classes)) return '';
+    if (!models.classes.includes('TextGenerate') || !models.classes.includes('SaveText')) return '';
+    if (!(models.clips || []).includes(model)) return '';
+    const wf = {
+      '1': { class_type: 'CLIPLoader', inputs: { clip_name: model, type, device: 'default' } },
+      '2': { class_type: 'LoadImage', inputs: { image: imageName } },
+      '3': {
+        class_type: 'TextGenerate',
+        inputs: {
+          clip: ['1', 0],
+          prompt: POSE_DESC_PROMPT,
+          max_length: 160,
+          sampling_mode: 'off',
+          thinking: false,
+          use_default_template: true,
+          system_prompt: '',
+          image: ['2', 0]
+        }
+      },
+      '4': { class_type: 'SaveText', inputs: { text: ['3', 0], filename_prefix: 'CharacterCenter/cc_pose_desc', format: 'txt' } }
+    };
+    const sub = await submitPrompt(cfg, wf, crypto.randomUUID());
+    const pid = sub && sub.prompt_id;
+    if (!pid) return '';
+    const deadline = Date.now() + 90000;
+    while (Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 1500));
+      const entry = await fetchHistoryEntry(cfg, pid);
+      if (!entry) continue;
+      const err = extractHistoryError(entry);
+      if (err) return '';
+      const outputs = entry.outputs || {};
+      const chunks = [];
+      for (const nid of Object.keys(outputs)) {
+        const o = outputs[nid] || {};
+        if (Array.isArray(o.text)) {
+          for (const t of o.text) if (typeof t === 'string') chunks.push(t);
+        }
+      }
+      const text = chunks.join('').replace(/\s+/g, ' ').trim();
+      if (text) return text.slice(0, 300);
+      if (entry.status && entry.status.completed) return '';
+    }
+  } catch (e) {
+    /* ignore */
+  }
+  return '';
+}
+
 async function generate({ project, settings, onUpdate }) {
   const genStart = Date.now();
   const notify = (phase, percent) => {
@@ -853,7 +998,7 @@ async function generate({ project, settings, onUpdate }) {
   notify('读取服务器模型列表', 2);
   const models = await getModels(cfg);
   const scheme = resolveScheme(settings, models);
-  const prompt = buildPrompt({ project, settings, engine: scheme });
+  let prompt = buildPrompt({ project, settings, engine: scheme });
 
   // 校验 SD1.5 方案所需节点
   if (scheme === 'sd15') {
@@ -882,17 +1027,75 @@ async function generate({ project, settings, onUpdate }) {
   const seed = Number(settings.sampler.seed) >= 0 ? Math.floor(Number(settings.sampler.seed)) : Math.floor(Math.random() * 2147483647);
   let workflow;
   let usedRefs = [];
+  let bootstrapNote = '';
 
   if (scheme === 'h3') {
+    let poseBootstrapPath = '';
+    const hasPoseRef = !!(prompt.refs && prompt.refs.pose && prompt.refs.pose.abs && fs.existsSync(prompt.refs.pose.abs));
+    const isMultiView = project.输出选择 === '三视图';
+    if (hasPoseRef && isMultiView) {
+      // 第 1 步：先用动作参考图生成一张单张全身图（单图对动作遵循最好）
+      notify('第 1/2 步：生成动作参考图', 3);
+      const singleProject = Object.assign({}, project, { 输出选择: '全身正视图' });
+      const singlePrompt = buildPrompt({ project: singleProject, settings, engine: 'h3' });
+      const sRefs = singlePrompt.h3Refs || [];
+      const sUploads = [];
+      for (let i = 0; i < sRefs.length; i++) {
+        const r = sRefs[i];
+        notify(`上传动作参考素材 ${i + 1}/${sRefs.length}（${r.zh}）`, 4 + (i * 1.5) / Math.max(1, sRefs.length));
+        const name = `cc_${project.工程ID}_boot_${r.key}_${Date.now().toString(36)}${path.extname(r.abs).toLowerCase()}`;
+        const up = await uploadImage(cfg, r.abs, name);
+        sUploads.push({ image: up, key: r.key });
+        usedRefs.push({ 角色: `${r.zh}参考`, 分类: r.category, 名称: r.name, 文件: up });
+      }
+      const sWorkflow = buildH3Workflow({ prompt: singlePrompt, settings, project: singleProject, seed, uploads: sUploads });
+      notify('提交动作参考图任务（1/2）', 8);
+      const sub1 = await submitPrompt(cfg, sWorkflow, clientId);
+      const w1 = await waitForPrompt(cfg, sub1.prompt_id, clientId, ({ phase, percent }) => {
+        onUpdate({ phase: `${phase}（动作参考图 1/2）`, percent: Math.round(8 + (percent * 34) / 100) });
+      });
+      notify('下载动作参考图', 43);
+      const bootBuf = await downloadImage(cfg, w1.image);
+      if (!(bootBuf[0] === 0x89 && bootBuf[1] === 0x50) && !(bootBuf[0] === 0xff && bootBuf[1] === 0xd8)) {
+        throw new Error('动作参考图生成失败：ComfyUI 返回的不是有效图片');
+      }
+      poseBootstrapPath = path.join(data.projectDir(project.工程ID), '_pose_bootstrap.png');
+      fs.writeFileSync(poseBootstrapPath, bootBuf);
+      const poseName = (prompt.refs && prompt.refs.pose && prompt.refs.pose.name) || '动作';
+      // 让视觉模型读出这张图的动作内容，作为文字锚点写进第 2 步提示词，显著提高多视图对动作的遵循率
+      notify('分析动作姿势…', 44);
+      let poseDesc = '';
+      try {
+        const vlmName = `cc_${project.工程ID}_posedesc_${Date.now().toString(36)}${path.extname(poseBootstrapPath).toLowerCase()}`;
+        const upName = await uploadImage(cfg, poseBootstrapPath, vlmName);
+        poseDesc = await describePoseImage(cfg, models, settings, upName);
+      } catch (e) {
+        poseDesc = '';
+      }
+      // 第 2 步：把这张已经摆好动作的人物图作为人物/姿势参考，生成三视图或角色卡
+      prompt = buildPrompt({
+        project,
+        settings,
+        engine: 'h3',
+        poseBootstrap: { abs: poseBootstrapPath, name: `${poseName}（动作参考图）`, desc: poseDesc }
+      });
+      bootstrapNote = '先生成动作参考图（单张全身图），再按该动作生成多视图';
+      notify('第 2/2 步：生成多视图', 45);
+    }
     const refs = prompt.h3Refs || [];
     const h3Uploads = [];
+    const upBase = poseBootstrapPath ? 46 : 3;
+    const upSpan = poseBootstrapPath ? 3 : 4;
     for (let i = 0; i < refs.length; i++) {
       const r = refs[i];
-      notify(`上传参考图 ${i + 1}/${refs.length}（${r.zh}）`, 3 + (i * 2) / Math.max(1, refs.length));
+      notify(`上传参考图 ${i + 1}/${refs.length}（${r.zh}）`, upBase + (i * upSpan) / Math.max(1, refs.length));
       const name = `cc_${project.工程ID}_${r.key}_${Date.now().toString(36)}${path.extname(r.abs).toLowerCase()}`;
       const up = await uploadImage(cfg, r.abs, name);
       h3Uploads.push({ image: up, key: r.key });
       usedRefs.push({ 角色: `${r.zh}参考`, 分类: r.category, 名称: r.name, 文件: up });
+    }
+    if (poseBootstrapPath) {
+      try { fs.unlinkSync(poseBootstrapPath); } catch (e) { /* ignore */ }
     }
     workflow = buildH3Workflow({ prompt, settings, project, seed, uploads: h3Uploads });
   } else {
@@ -915,12 +1118,16 @@ async function generate({ project, settings, onUpdate }) {
     workflow = buildWorkflow({ prompt, settings, project, uploads, seed });
   }
 
-  notify(scheme === 'h3' ? '提交任务到 ComfyUI（MiniMax H3 Image）' : '提交任务到 ComfyUI（SD1.5）', 7);
+  notify(
+    scheme === 'h3' ? (bootstrapNote ? '提交多视图任务到 ComfyUI（第 2/2 步）' : '提交任务到 ComfyUI（MiniMax H3 Image）') : '提交任务到 ComfyUI（SD1.5）',
+    bootstrapNote ? 51 : 7
+  );
   const submitted = await submitPrompt(cfg, workflow, clientId);
   const promptId = submitted.prompt_id;
 
   const { image } = await waitForPrompt(cfg, promptId, clientId, ({ phase, percent }) => {
-    onUpdate({ phase, percent });
+    if (bootstrapNote) onUpdate({ phase: `${phase}（多视图 2/2）`, percent: Math.round(52 + (percent * 46) / 100) });
+    else onUpdate({ phase, percent });
   });
 
   notify('下载生成结果', 99);
@@ -948,6 +1155,7 @@ async function generate({ project, settings, onUpdate }) {
       参考图: usedRefs.length ? usedRefs.map((r) => `${r.角色}：${r.名称 || r.文件}`).join('、') : '无',
       任务ID: promptId
     };
+    if (bootstrapNote) samplerMeta['动作处理'] = bootstrapNote;
   } else {
     const needPose = settings.model.poseControl && prompt.refs.pose;
     const needRef = settings.model.refControl && prompt.refs.appearance;
