@@ -10,12 +10,17 @@ export function isMinorAge(age) {
   return !!(opt && opt.minor);
 }
 
+function rawValue(project, key) {
+  const v = project[key];
+  return v && typeof v === 'object' ? v.项 : v;
+}
+
 export function isVisible(project, key) {
   const c = CATS[key];
-  if (!c || !c.dependsOn) return true;
-  const v = project[c.dependsOn.key];
-  const cur = v && typeof v === 'object' ? v.项 : v;
-  return cur === c.dependsOn.value;
+  if (!c) return true;
+  if (c.hideWhen && rawValue(project, c.hideWhen.key) === c.hideWhen.value) return false;
+  if (!c.dependsOn) return true;
+  return rawValue(project, c.dependsOn.key) === c.dependsOn.value;
 }
 
 export function visibleKeys(project) {

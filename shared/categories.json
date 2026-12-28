@@ -147,6 +147,7 @@
         { "value": "有腿部可视", "tags": "" },
         { "value": "无腿部可视", "tags": "legs covered, long clothing covering legs" }
       ],
+      "hideWhen": { "key": "outfitType", "value": "裸体" },
       "hint": "有腿部可视时可再指定腿部穿着；无腿部可视时由服装遮挡"
     },
     "legsWear": {
@@ -158,6 +159,7 @@
       "noneLabel": "无（裸腿）",
       "noneTags": "bare legs",
       "dependsOn": { "key": "legs", "value": "有腿部可视" },
+      "hideWhen": { "key": "outfitType", "value": "裸体" },
       "hint": "丝袜、长袜等腿部穿着"
     },
     "shoes": {

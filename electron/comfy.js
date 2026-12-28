@@ -375,6 +375,11 @@ function isDependencyMet(project, dep) {
 function activeKeys(project) {
   return CATS.order.filter((key) => {
     const c = CATS.categories[key];
+    if (c.hideWhen) {
+      const hv = project[c.hideWhen.key];
+      const hcur = hv && typeof hv === 'object' ? hv.项 : hv;
+      if (hcur === c.hideWhen.value) return false;
+    }
     if (c.dependsOn && !isDependencyMet(project, c.dependsOn)) return false;
     return true;
   });

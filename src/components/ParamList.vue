@@ -21,6 +21,13 @@
             <option v-for="o in CATS[key].options" :key="o.value" :value="o.value">{{ o.value }}</option>
           </select>
         </div>
+        <!-- 腿部：与服装类型一致的下拉菜单 -->
+        <div v-else-if="key === 'legs'" class="select-block">
+          <div class="pl-title selector-title">{{ CATS[key].zh }}</div>
+          <select class="p-select" :value="modeValue(state.project, key)" :aria-label="CATS[key].zh" @change="onLegsChange($event)">
+            <option v-for="o in CATS[key].options" :key="o.value" :value="o.value">{{ o.value }}</option>
+          </select>
+        </div>
         <!-- 身高：滑块自由拖动设置 -->
         <div v-else-if="key === 'height'" class="p-row range-row">
           <div class="p-info">
@@ -160,6 +167,10 @@ function onOutfitChange(e) {
 
 function onGenderChange(e) {
   setQuickValue('gender', e.target.value);
+}
+
+function onLegsChange(e) {
+  setQuickValue('legs', e.target.value);
 }
 
 function hasRefine(key) {
