@@ -247,7 +247,7 @@ function normalizeProject(p) {
   if (p.预览图 === undefined) p.预览图 = '';
   if (!p.更新时间) p.更新时间 = p.创建时间;
   if (!['2K', '1K'].includes(p.输出尺寸)) p.输出尺寸 = '2K';
-  if (!['全身正视图', '三视图'].includes(p.输出选择)) p.输出选择 = '全身正视图';
+  if (!['全身正视图', '三视图', '角色卡'].includes(p.输出选择)) p.输出选择 = '全身正视图';
   return p;
 }
 

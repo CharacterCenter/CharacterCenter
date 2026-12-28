@@ -438,21 +438,72 @@ function projectMegapixels(project, fallback) {
   return Number(fallback) > 0 ? Number(fallback) : 2;
 }
 
-/** 三视图需要横向排版，H3 使用 16:9 宽画幅 */
+/** 三视图使用 16:9 宽画幅；角色卡按模板使用 3:2 横版画幅 */
 function effectiveAspectRatio(project, h) {
-  if (project && project.输出选择 === '三视图') return '16:9 (Widescreen)';
+  if (project) {
+    if (project.输出选择 === '三视图') return '16:9 (Widescreen)';
+    if (project.输出选择 === '角色卡') return '3:2 (Photo)';
+  }
   return h.aspectRatio;
 }
 
-/** SD1.5 分辨率：三视图时确保为横向画幅 */
+/** SD1.5 分辨率：三视图 / 角色卡时确保为横向画幅 */
 function effectiveSamplerDims(project, s) {
   let w = Number(s.width) || 512;
   let h = Number(s.height) || 512;
-  if (project && project.输出选择 === '三视图' && w <= h) {
+  const out = project && project.输出选择;
+  if (out === '三视图' && w <= h) {
     if (w === h) w = Math.round((w * 1.5) / 64) * 64;
     else [w, h] = [h, w];
+  } else if (out === '角色卡') {
+    if (w === h) w = Math.round((w * 1.5) / 64) * 64;
+    else if (w < h) [w, h] = [h, w];
   }
   return { w, h };
+}
+
+/** 角色卡（多格设定卡）右侧细节面板的文字描述，按服装类型与已选素材调整标签 */
+function cardLayoutPrompt(project, details) {
+  const outfit = project.outfitType && typeof project.outfitType === 'object' ? project.outfitType.项 : project.outfitType;
+  const has = (key) => details[key] && details[key].source !== 'none' && details[key].source !== 'missing' && details[key].name;
+  let layout;
+
+  if (outfit === '裸体') {
+    const legPanel = has('legsWear')
+      ? '「腿部穿着 正面」 the legwear product shown neat and flat, 「腿部穿着 背面」 the back view of the legwear, 「腿部穿着材质」 macro close-up of the legwear fabric and its sheen'
+      : '「面部特写」 clean close-up portrait of the face, 「发型 背面」 back view of the hairstyle, 「头饰细节」 close-up of the headwear if any';
+    layout =
+      `Row 1: 「面部特写」 a clean close-up portrait of the face, 「发型 背面」 back view of the hairstyle, 「头饰细节」 close-up of the headwear and accessories. ` +
+      `Row 2: ${legPanel}. ` +
+      'Row 3: one wide panel spanning all three columns labeled 「配色色卡」 with five vertical rectangular color swatches in a single row showing the exact main colors of the character styling.';
+  } else if (outfit === '连体服装') {
+    layout =
+      'Row 1: 「连衣裙 正面」 front view of the dress shown as a clean product cutout without the character, 「连衣裙 背面」 back view of the same dress, 「裙摆细节」 close-up of the hem and fabric detail. ' +
+      'Row 2: 「腰部细节」 close-up of the waist and belt detail, 「面料纹理」 macro close-up of the dress fabric texture, 「配饰材质」 close-up of the accessory material if any. ' +
+      'Row 3: a wide panel spanning two columns showing the shoes side by side like a clean product shot with the label 「鞋子」, and one panel labeled 「配色色卡」 with five vertical rectangular color swatches in a single row showing the exact main colors of the outfit.';
+  } else {
+    const accKey = has('headwear') ? 'headwear' : has('legsWear') ? 'legsWear' : '';
+    const accLabel = accKey === 'headwear' ? '头饰材质' : accKey === 'legsWear' ? '腿部穿着材质' : '面料纹理';
+    const accDesc =
+      accKey === 'headwear'
+        ? 'macro close-up of the headwear material and texture'
+        : accKey === 'legsWear'
+          ? 'macro close-up of the legwear material and fabric texture'
+          : 'macro close-up of the lower garment fabric texture';
+    layout =
+      'Row 1: 「上装 正面」 front view of the top garment shown as a clean product cutout without the character, 「上装 背面」 back view of the same top garment, 「袖口细节」 close-up of the sleeve cuff, buttons and fabric detail. ' +
+      `Row 2: 「下装 正面」 front view of the lower garment shown as a clean product cutout, 「下装 背面」 back view of the same lower garment, 「${accLabel}」 ${accDesc}. ` +
+      'Row 3: a wide panel spanning two columns showing the shoes side by side like a clean product shot with the label 「鞋子」, and one panel labeled 「配色色卡」 with five vertical rectangular color swatches in a single row showing the exact main colors of the outfit.';
+  }
+
+  return (
+    'ONE landscape character reference card in a clean editorial layout, divided into a large LEFT section and a narrower RIGHT section. ' +
+    'LEFT section (about 56% of the width): three equal-scale full-body views of the same character standing side by side on a plain light gray background, entire figure visible from head to toe: front view on the left, side profile view in the middle, back view on the right, same outfit, same hairstyle, same relaxed standing pose, consistent proportions. ' +
+    'RIGHT section (about 44% of the width): a neat 3-column grid of rectangular detail panels with thin light gray borders and small dark gray Chinese labels in the top-left corner of each panel. ' +
+    layout +
+    ' All right-side items are cleanly isolated on the same plain light gray background, matching exactly the character on the left with consistent colors, materials, patterns and details in every panel. ' +
+    'Only the short Chinese labels listed above, no extra text, no watermark, no logo, no signature.'
+  );
 }
 
 /**
@@ -464,13 +515,24 @@ function buildPrompt({ project, settings, engine }) {
   const type = project.角色类型 === 'cg' ? 'cg' : 'person';
   const isH3 = engine === 'h3';
   const isTurnaround = project.输出选择 === '三视图';
+  const isCard = project.输出选择 === '角色卡';
   const keys = activeKeys(project);
   const details = {};
   const usedParams = {};
   const refs = { pose: null, appearance: null };
 
   let quality;
-  if (isTurnaround) {
+  if (isCard) {
+    if (type === 'cg') {
+      quality = isH3
+        ? 'character reference card, character design sheet, anime style, clean cel shading, clean lineart, vibrant colors, detailed eyes, plain light gray background, full-body character visible from head to toe, clean product-detail presentation'
+        : 'masterpiece, best quality, anime style illustration, cel shading, clean lineart, vibrant colors, detailed eyes, character reference card, character design sheet, full body, simple light gray background';
+    } else {
+      quality = isH3
+        ? 'character reference card, character design sheet, photorealistic, natural skin texture, soft even studio lighting, plain light gray background, full-body character visible from head to toe, sharp focus, ultra detailed, clean product-detail presentation'
+        : 'masterpiece, best quality, photorealistic, realistic photo, raw photo, natural skin texture, soft studio lighting, character reference card, character design sheet, full body, simple light gray background, 8k, ultra detailed';
+    }
+  } else if (isTurnaround) {
     if (type === 'cg') {
       quality = isH3
         ? 'character turnaround reference sheet, three full-body views of the same character side by side from left to right: front view, side profile view and back view, anime style, clean cel shading, clean lineart, vibrant colors, detailed eyes, plain light gray background, consistent character design, entire figures visible from head to toe, no text, no labels, no watermark'
@@ -568,6 +630,9 @@ function buildPrompt({ project, settings, engine }) {
   if (isTurnaround) {
     parts.push('single horizontal image, exactly three full-body views of the same character arranged side by side from left to right: front view on the left, side profile view in the middle, back view on the right, equal scale, same outfit and hairstyle in all three views, consistent proportions, plain background, no text, no labels');
   }
+  if (isCard) {
+    parts.push(cardLayoutPrompt(project, details));
+  }
 
   let positive = parts.join(', ').replace(/\s*,\s*/g, ', ').replace(/(,\s*)+/g, ', ').trim();
   if (h3Refs.length) {
@@ -577,6 +642,12 @@ function buildPrompt({ project, settings, engine }) {
         `Generate a new character turnaround reference sheet guided by the attached reference pictures: ${desc}. ` +
         `The output is ONE landscape image containing exactly three full-body views of the same character side by side from left to right: front view (left), side profile view (middle), back view (right). ` +
         `Keep the character's identity, hairstyle, clothing and accessories consistent across all three views and with the reference pictures. Follow this description: ` +
+        positive;
+    } else if (isCard) {
+      positive =
+        `Generate a new multi-panel character reference card guided by the attached reference pictures: ${desc}. ` +
+        `The output is ONE landscape 3:2 image following the exact character-card layout and panel content described below. ` +
+        `Keep the character's identity, hairstyle, clothing and accessories consistent with the reference pictures and across the full-body views and detail panels. Follow this description: ` +
         positive;
     } else {
       positive =
@@ -588,7 +659,8 @@ function buildPrompt({ project, settings, engine }) {
   let negative = '';
   // MiniMax H3 Image 以 CFG=1 采样，没有负面提示词，避免的内容已写进正向提示词
   if (!isH3) {
-    negative = 'lowres, bad anatomy, bad hands, extra fingers, missing fingers, extra limbs, deformed, disfigured, mutated hands, poorly drawn face, text, watermark, signature, username, worst quality, low quality, jpeg artifacts, blurry, cropped, out of frame, nsfw';
+    const textNeg = isCard ? 'watermark, signature, username, blurry text' : 'text, watermark, signature, username';
+    negative = `lowres, bad anatomy, bad hands, extra fingers, missing fingers, extra limbs, deformed, disfigured, mutated hands, poorly drawn face, ${textNeg}, worst quality, low quality, jpeg artifacts, blurry, cropped, out of frame, nsfw`;
     const extraNeg = (settings.prompt && settings.prompt.extraNegative) || '';
     if (extraNeg.trim()) negative += ', ' + extraNeg.trim();
   }

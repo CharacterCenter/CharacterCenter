@@ -144,7 +144,8 @@ const OUTPUT_CAT = {
   hint: '选择要生成的角色图输出类型',
   options: [
     { value: '全身正视图', desc: '单张全身正面角色参考图', icon: 'view' },
-    { value: '三视图', desc: '同一角色的正面 / 侧面 / 背面三视图设定图', icon: 'turnaround' }
+    { value: '三视图', desc: '同一角色的正面 / 侧面 / 背面三视图设定图', icon: 'turnaround' },
+    { value: '角色卡', desc: '角色三视图 + 服装拆解细节面板 + 配色色卡的多格设定卡', icon: 'card' }
   ]
 };
 const isOutput = computed(() => key.value === 'output');
