@@ -3,6 +3,7 @@
     "age",
     "gender",
     "race",
+    "skin",
     "region",
     "height",
     "headwear",
@@ -52,11 +53,28 @@
       "kind": "select",
       "options": [
         { "value": "不指定", "tags": "" },
-        { "value": "白人", "tags": "caucasian, fair skin" },
-        { "value": "黑人", "tags": "black, dark skin, african descent" },
-        { "value": "黄种人", "tags": "east asian, asian features, light tan skin" }
+        { "value": "白人", "tags": "caucasian" },
+        { "value": "黑人", "tags": "black, african descent" },
+        { "value": "黄种人", "tags": "east asian, asian features" }
       ],
       "hint": "角色的人种外观特征"
+    },
+    "skin": {
+      "zh": "肤色",
+      "kind": "range",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 50,
+      "tags": [
+        { "max": 15, "text": "very pale skin, porcelain skin" },
+        { "max": 35, "text": "fair skin" },
+        { "max": 55, "text": "light tan skin, natural skin tone" },
+        { "max": 75, "text": "tan skin, medium brown skin" },
+        { "max": 90, "text": "brown skin, dark skin" },
+        { "min": 91, "text": "very dark skin, deep black skin" }
+      ],
+      "hint": "拖动滑块设置角色肤色，从左到右由白到黑"
     },
     "region": {
       "zh": "地区类型",
@@ -103,6 +121,7 @@
       "step": 1,
       "default": 170,
       "unit": "cm",
+      "promptLabel": "height",
       "tags": [
         { "max": 60, "text": "infant, baby" },
         { "max": 90, "text": "toddler, young child" },

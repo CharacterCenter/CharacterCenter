@@ -593,7 +593,8 @@ function buildPrompt({ project, settings, engine }) {
     } else if (c.kind === 'range') {
       const n = Number(value);
       const h = Number.isFinite(n) ? n : Number(c.default);
-      if (Number.isFinite(h)) parts.push(`height ${h} ${c.unit || 'cm'}`);
+      const label = c.promptLabel || '';
+      if (label && Number.isFinite(h)) parts.push(`${label} ${h}${c.unit ? ' ' + c.unit : ''}`);
       const rules = Array.isArray(c.tags) ? c.tags : [];
       for (const rule of rules) {
         const minOk = rule.min === undefined || h >= Number(rule.min);

@@ -14,12 +14,45 @@
             <option v-for="o in CATS[key].options" :key="o.value" :value="o.value" :disabled="o.adultOnly && minorAge">{{ o.value }}</option>
           </select>
         </div>
-        <!-- 性别 / 人种类型 / 地区类型：与服装类型一致的下拉菜单 -->
+        <!-- 性别 / 地区类型：与服装类型一致的下拉菜单 -->
         <div v-else-if="basicSelectKeys.includes(key)" class="select-block">
           <div class="pl-title selector-title">{{ CATS[key].zh }}</div>
           <select class="p-select" :value="state.project[key]" :aria-label="CATS[key].zh" @change="onSelectChange(key, $event)">
             <option v-for="o in CATS[key].options" :key="o.value" :value="o.value">{{ o.value }}</option>
           </select>
+        </div>
+        <!-- 人种类型 + 肤色：排在同一行 -->
+        <div v-else-if="key === 'race'" class="attr-pair">
+          <div class="attr-col">
+            <div class="pl-title selector-title">{{ CATS.race.zh }}</div>
+            <select class="p-select" :value="state.project.race" :aria-label="CATS.race.zh" @change="onSelectChange('race', $event)">
+              <option v-for="o in CATS.race.options" :key="o.value" :value="o.value">{{ o.value }}</option>
+            </select>
+          </div>
+          <div class="attr-col skin-col">
+            <div class="skin-head">
+              <div class="pl-title selector-title">{{ CATS.skin.zh }}</div>
+              <span class="skin-now">
+                <i class="skin-dot" :style="{ background: skinColor }"></i>
+                {{ skinLabel }}
+              </span>
+            </div>
+            <input
+              class="skin-range"
+              type="range"
+              :min="CATS.skin.min"
+              :max="CATS.skin.max"
+              :step="CATS.skin.step || 1"
+              :value="skinValue"
+              :aria-label="CATS.skin.zh"
+              @input="onSkinInput($event)"
+              @change="onSkinChange($event)"
+            />
+            <div class="skin-scale">
+              <span>白</span>
+              <span>黑</span>
+            </div>
+          </div>
         </div>
         <!-- 腿部：与服装类型一致的下拉菜单 -->
         <div v-else-if="key === 'legs'" class="select-block">
@@ -85,15 +118,16 @@ import { CATS, visibleKeys, valueText, imageValue, findPreset, isMissing, modeVa
 const cc = window.cc;
 const broken = reactive({});
 
-const ATTR_KEYS = ['age', 'gender', 'race', 'region', 'height'];
-const basicSelectKeys = ['gender', 'race', 'region'];
+const ATTR_KEYS = ['age', 'gender', 'race', 'skin', 'region', 'height'];
+const basicSelectKeys = ['gender', 'region'];
 
 const keys = computed(() => (state.project ? visibleKeys(state.project) : []));
 const sections = computed(() => [
   {
     title: '角色属性',
-    sub: '角色的基础设定：年龄、性别、人种、地区与身高',
-    keys: keys.value.filter((k) => ATTR_KEYS.includes(k))
+    sub: '角色的基础设定：年龄、性别、人种、肤色、地区与身高',
+    // 肤色与人种类型合并渲染在同一行，这里不单独渲染
+    keys: keys.value.filter((k) => ATTR_KEYS.includes(k) && k !== 'skin')
   },
   {
     title: '头部参数',
@@ -109,6 +143,41 @@ const heightValue = computed(() => {
   const n = Number(state.project.height);
   return Number.isFinite(n) ? n : Number(c.default ?? c.min ?? 0);
 });
+
+const skinValue = computed(() => {
+  if (!state.project) return 50;
+  const c = CATS.skin;
+  const n = Number(state.project.skin);
+  return Number.isFinite(n) ? n : Number(c.default ?? 50);
+});
+
+const skinLabel = computed(() => {
+  const v = skinValue.value;
+  if (v <= 15) return '瓷白';
+  if (v <= 35) return '白皙';
+  if (v <= 55) return '自然';
+  if (v <= 75) return '小麦';
+  if (v <= 90) return '深棕';
+  return '黝黑';
+});
+
+const skinColor = computed(() => {
+  const t = Math.min(1, Math.max(0, skinValue.value / 100));
+  const light = [248, 231, 216];
+  const dark = [58, 38, 31];
+  const rgb = light.map((a, i) => Math.round(a + (dark[i] - a) * t));
+  return `rgb(${rgb.join(', ')})`;
+});
+
+function onSkinInput(e) {
+  if (!state.project) return;
+  state.project.skin = Number(e.target.value);
+}
+
+function onSkinChange(e) {
+  if (!state.project) return;
+  setQuickValue('skin', Number(e.target.value));
+}
 
 function onHeightInput(e) {
   if (!state.project) return;
@@ -232,6 +301,93 @@ function hasRefine(key) {
 }
 .selector-title {
   padding: 0;
+}
+.attr-pair {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 6px 2px 8px;
+}
+.attr-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.skin-col {
+  gap: 5px;
+}
+.skin-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 15px;
+}
+.skin-now {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: #a9a9a9;
+  white-space: nowrap;
+}
+.skin-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4);
+}
+.skin-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 16px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.skin-range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  border: 1px solid #3a3b3e;
+  background: linear-gradient(90deg, #f6e3d3 0%, #e3bfa1 25%, #c1936b 50%, #8f6044 72%, #4a3126 90%, #2a1c16 100%);
+}
+.skin-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid #1f1f1f;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+}
+.skin-range::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  border: 1px solid #3a3b3e;
+  background: linear-gradient(90deg, #f6e3d3 0%, #e3bfa1 25%, #c1936b 50%, #8f6044 72%, #4a3126 90%, #2a1c16 100%);
+}
+.skin-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid #1f1f1f;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+}
+.skin-scale {
+  display: flex;
+  justify-content: space-between;
+  margin-top: -2px;
+  font-size: 10px;
+  color: #6b6b6b;
+  line-height: 1;
 }
 .range-row {
   cursor: default;
