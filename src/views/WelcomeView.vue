@@ -249,7 +249,7 @@
 
         <section class="author">
           <div class="author-head">
-            <div class="author-mark">CC</div>
+            <img class="author-mark" :src="APP_ICON" alt="" />
             <div class="author-titles">
               <div class="author-kicker">AUTHOR &amp; SOFTWARE INFO</div>
               <div class="author-title">软件作者及软件信息</div>
@@ -300,6 +300,7 @@ import { reactive, ref } from 'vue';
 import { state, go, openProject, importProject, openProjectDir, deleteProjectCard, notify } from '../store';
 import { TYPE_TEXT } from '../lib/params';
 import { LINKS } from '../lib/links';
+import { APP_ICON } from '../lib/appIcon';
 
 const cc = window.cc;
 const broken = reactive({});
@@ -1081,15 +1082,7 @@ async function openProjectsFolder() {
   width: 48px;
   height: 48px;
   flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   border-radius: 6px;
-  background: #0078d4;
-  color: #fff;
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
 }
 .author-kicker {
   font-size: 9.5px;

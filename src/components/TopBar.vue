@@ -1,11 +1,7 @@
 <template>
   <header class="titlebar">
     <div class="brand" @dblclick="noop">
-      <svg class="logo" viewBox="0 0 24 24" aria-hidden="true">
-        <rect x="1.5" y="1.5" width="21" height="21" rx="4" fill="#0078d4" />
-        <circle cx="12" cy="9.2" r="3.2" fill="#fff" opacity="0.95" />
-        <path d="M5.6 19c1-3.3 3.4-5 6.4-5s5.4 1.7 6.4 5z" fill="#fff" opacity="0.95" />
-      </svg>
+      <img class="logo" :src="APP_ICON" alt="" />
       <span class="brand-name">CharacterCenter</span>
       <span class="brand-zh">角色中心</span>
       <template v-if="state.project">
@@ -73,6 +69,7 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount } from 'vue';
 import { state, dirty, go, saveProject, closeProject, importProject, notify, dialog } from '../store';
+import { APP_ICON } from '../lib/appIcon';
 
 const win = window.cc.win;
 const openMenu = ref('');

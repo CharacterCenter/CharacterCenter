@@ -25,7 +25,8 @@
       "package.json",
       "electron/**/*",
       "dist/**/*",
-      "shared/**/*"
+      "shared/**/*",
+      "build/icon.ico"
     ],
     "asar": true,
     "win": {
