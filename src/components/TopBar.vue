@@ -11,18 +11,9 @@
       <template v-if="state.project">
         <span class="brand-sep">/</span>
         <span class="brand-project ellipsis">项目·{{ state.project.角色名 }}</span>
-        <span class="save-dot" :class="{ dirty: dirty }" :title="dirty ? '有未保存的修改' : '已保存'"></span>
-        <button
-          class="ai-title-btn"
-          :disabled="state.generating || state.ai.running"
-          title="选择一张角色图片，自动生成右侧角色参数与上传素材"
-          @click="openAiDialog"
-        >
-          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round">
-            <path d="M8 1.6l1.5 3.7 3.8.4-2.9 2.6.8 3.7L8 10l-3.2 2 .8-3.7-2.9-2.6 3.8-.4z" />
-          </svg>
-          使用图片生成角色参数
-        </button>
+        <span class="save-state" :class="{ dirty: dirty }" :title="dirty ? '有未保存的修改，请按 Ctrl+S 保存' : '当前工程已保存'">
+          <i class="save-dot"></i>{{ dirty ? '未保存' : '已保存' }}
+        </span>
       </template>
     </div>
 
@@ -81,7 +72,7 @@
 
 <script setup>
 import { ref, onMounted, onBeforeUnmount } from 'vue';
-import { state, dirty, go, saveProject, closeProject, importProject, notify, dialog, openAiDialog } from '../store';
+import { state, dirty, go, saveProject, closeProject, importProject, notify, dialog } from '../store';
 
 const win = window.cc.win;
 const openMenu = ref('');
@@ -248,47 +239,37 @@ onBeforeUnmount(() => {
   color: var(--text-2);
   max-width: 200px;
 }
-.save-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #4d4d4d;
-  flex: none;
-}
-.save-dot.dirty {
-  background: var(--warn);
-}
-.ai-title-btn {
+.save-state {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  height: 22px;
-  margin-left: 4px;
+  gap: 5px;
+  height: 20px;
+  margin-left: 2px;
   padding: 0 7px;
   flex: none;
-  border: 1px solid #3c3c3c;
-  border-radius: 3px;
-  background: #242424;
-  color: #d6d6d6;
-  font-size: 11.5px;
+  border: 1px solid #333333;
+  border-radius: 10px;
+  background: #222222;
+  font-size: 11px;
   line-height: 1;
+  color: #9a9a9a;
   white-space: nowrap;
-  cursor: pointer;
-  -webkit-app-region: no-drag;
-  transition: background 0.1s, border-color 0.1s, color 0.1s;
+  user-select: none;
 }
-.ai-title-btn svg {
-  color: #e2c08d;
+.save-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #5a9e6f;
   flex: none;
 }
-.ai-title-btn:hover:not(:disabled) {
-  background: #2d2d2d;
-  border-color: rgba(226, 192, 141, 0.55);
-  color: #fff;
+.save-state.dirty {
+  border-color: rgba(226, 192, 141, 0.5);
+  background: rgba(226, 192, 141, 0.1);
+  color: #e2c08d;
 }
-.ai-title-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
+.save-state.dirty .save-dot {
+  background: var(--warn);
 }
 
 .menus {
