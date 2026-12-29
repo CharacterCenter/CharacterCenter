@@ -29,6 +29,25 @@ CharacterCenter（角色中心）是一款面向创作者与游戏美术的桌�
 - 运行环境：Windows（x64）
 - 主程序入口：`electron/main.js`，前端入口：`src/main.js`
 
+## 运行方式（Windows）
+
+无需命令行、无需安装 Node.js，直接双击即可：
+
+| 入口 | 说明 |
+| --- | --- |
+| `CharacterCenter.exe` | **推荐**：单文件便携版，自带应用图标，无黑窗、无需安装；首次启动会解压到临时目录，约需 30–60 秒。数据目录固定为 exe 同级的 `CharacterCenterData`，与工程源码目录中的现有工程无缝共用。 |
+| `CharacterCenter.bat` | 源码模式双击启动，适合改完代码后直接运行；需要已执行 `npm install`，若前端未构建会自动执行 `npm run build`。 |
+
+重新打包便携版（需 Node.js 18+）：
+
+```bash
+npm install
+npm run package
+# 产物：release/CharacterCenter.exe（复制到任意目录即可双击运行，连同同级 CharacterCenterData 一起数据随行）
+```
+
+应用图标位于 `build/icon.ico` / `build/icon.png`；打包二进制的镜像已在 `.npmrc` 中配置，国内网络可直接打包。
+
 ## 本地开发
 
 需要 Node.js 18 及以上版本。

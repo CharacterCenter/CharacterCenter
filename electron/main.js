@@ -35,6 +35,7 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 function createWindow() {
+  const iconFile = path.join(__dirname, '..', 'build', 'icon.ico');
   mainWindow = new BrowserWindow({
     width: 1460,
     height: 920,
@@ -44,6 +45,7 @@ function createWindow() {
     show: false,
     backgroundColor: '#1e1e1e',
     title: 'CharacterCenter',
+    ...(fs.existsSync(iconFile) ? { icon: iconFile } : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,

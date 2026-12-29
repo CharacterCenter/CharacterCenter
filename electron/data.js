@@ -78,7 +78,10 @@ function ensureDir(dir) {
 }
 
 function init(app) {
-  runDir = app.isPackaged ? path.dirname(app.getPath('exe')) : app.getAppPath();
+  // 便携版 exe 运行时会设置 PORTABLE_EXECUTABLE_FILE 指向用户实际双击的 exe，
+  // 优先以它所在目录为运行目录，保证 CharacterCenterData 与 exe 同目录、数据不随临时解压目录丢失。
+  const exePath = process.env.PORTABLE_EXECUTABLE_FILE || app.getPath('exe');
+  runDir = app.isPackaged ? path.dirname(exePath) : app.getAppPath();
   dataRoot = path.join(runDir, 'CharacterCenterData');
   ensureDir(path.join(dataRoot, 'projects'));
   ensureDir(path.join(dataRoot, 'predefined'));
