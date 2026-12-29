@@ -286,7 +286,7 @@ export async function pickUpload(key) {
   return null;
 }
 
-/** 确认单项参数（写入工程并自动保存） */
+/** 确认单项参数（写入工程内存状态，由标题栏保存状态提示手动保存） */
 export async function confirmParam(key, value) {
   if (!state.project) return;
   const c = CATS[key];
@@ -304,10 +304,9 @@ export async function confirmParam(key, value) {
     if (opt && opt.adultOnly) state.project.outfitType = { 类型: '选项', 项: '上下服装' };
   }
   state.activeParam = null;
-  await saveProject(true);
 }
 
-/** 无需进入配置页的快捷修改（选项类参数） */
+/** 无需进入配置页的快捷修改（选项类参数，不自动保存） */
 export async function setQuickValue(key, value) {
   if (!state.project) return;
   const c = CATS[key];
@@ -323,22 +322,19 @@ export async function setQuickValue(key, value) {
   } else {
     state.project[key] = value;
   }
-  await saveProject(true);
 }
 
-/** 设置工程级输出预设（输出尺寸） */
+/** 设置工程级输出预设（输出尺寸，不自动保存） */
 export async function setOutputPreset(field, value) {
   if (!state.project || state.project[field] === value) return;
   state.project[field] = value;
-  await saveProject(true);
 }
 
-/** 确认输出选择（侧边栏参数修改页） */
+/** 确认输出选择（侧边栏参数修改页，不自动保存） */
 export async function confirmOutput(value) {
   if (!state.project) return;
   state.project.输出选择 = value;
   state.activeParam = null;
-  await saveProject(true);
 }
 
 /* =============================== 使用图片生成角色参数 =============================== */

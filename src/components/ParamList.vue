@@ -131,7 +131,7 @@ const sections = computed(() => [
   },
   {
     title: '头部参数',
-    sub: '点击「修改」配置对应外观，确认后自动保存',
+    sub: '点击「修改」配置对应外观，确认后按 Ctrl+S 或点击标题栏状态保存',
     // 动作由左侧顶部栏的「动作选择」控制，不再放在头部参数列表中
     keys: keys.value.filter((k) => !ATTR_KEYS.includes(k) && k !== 'pose')
   }

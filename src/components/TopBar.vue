@@ -7,9 +7,15 @@
       <template v-if="state.project">
         <span class="brand-sep">/</span>
         <span class="brand-project ellipsis">项目·{{ state.project.角色名 }}</span>
-        <span class="save-state" :class="{ dirty: dirty }" :title="dirty ? '有未保存的修改，请按 Ctrl+S 保存' : '当前工程已保存'">
+        <button
+          class="save-state"
+          :class="{ dirty: dirty }"
+          type="button"
+          :title="dirty ? '有未保存的修改，点击此处或按 Ctrl+S 保存' : '当前工程已保存'"
+          @click="doSave"
+        >
           <i class="save-dot"></i>{{ dirty ? '未保存' : '已保存' }}
-        </span>
+        </button>
       </template>
     </div>
 
@@ -120,21 +126,19 @@ async function doClose() {
 
 async function goHome() {
   if (state.project) {
-    const name = state.project.角色名;
-    const wasDirty = dirty.value;
-    const r = await dialog({
-      title: '回到起始页',
-      text: wasDirty
-        ? '当前工程有尚未保存的修改，回到起始页前是否保存？'
-        : '当前工程「' + name + '」的参数已自动保存。是否保存并回到起始页？',
-      okText: '保存并回到起始页',
-      altText: wasDirty ? '不保存，直接返回' : '直接返回',
-      cancelText: '取消'
-    });
-    if (r === false) return;
-    if (r === true) {
-      const ok = await saveProject(true);
-      if (!ok) return;
+    if (dirty.value) {
+      const r = await dialog({
+        title: '未保存的修改',
+        text: '当前工程有尚未保存的修改，回到起始页前是否保存？',
+        okText: '保存并返回',
+        altText: '不保存，直接返回',
+        cancelText: '取消'
+      });
+      if (r === false) return;
+      if (r === true) {
+        const ok = await saveProject(true);
+        if (!ok) return;
+      }
     }
     await closeProject({ skipConfirm: true });
     return;
@@ -247,11 +251,14 @@ onBeforeUnmount(() => {
   border: 1px solid #333333;
   border-radius: 10px;
   background: #222222;
+  font-family: inherit;
   font-size: 11px;
   line-height: 1;
   color: #9a9a9a;
   white-space: nowrap;
   user-select: none;
+  -webkit-app-region: no-drag;
+  cursor: default;
 }
 .save-dot {
   width: 6px;
@@ -264,6 +271,12 @@ onBeforeUnmount(() => {
   border-color: rgba(226, 192, 141, 0.5);
   background: rgba(226, 192, 141, 0.1);
   color: #e2c08d;
+  cursor: pointer;
+}
+.save-state.dirty:hover {
+  border-color: rgba(226, 192, 141, 0.85);
+  background: rgba(226, 192, 141, 0.22);
+  color: #f5dfb8;
 }
 .save-state.dirty .save-dot {
   background: var(--warn);
