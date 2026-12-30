@@ -1,5 +1,6 @@
 // 更新日志数据（按版本倒序排列，最新版本在最上方）
-// version 与 package.json 的 version 对应；每次发布新功能时在此追加条目。
+// 每次更新功能后：升级 package.json 的 version → 在数组顶部插入新版本 → 同步 README.md 的「更新日志」章节。
+// version 必须与 package.json 的 version 保持一致。
 
 export const CHANGELOG = [
   {
