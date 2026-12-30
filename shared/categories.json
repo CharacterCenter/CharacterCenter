@@ -98,8 +98,8 @@
       "required": true,
       "placeholder": "请选择",
       "options": [
-        { "value": "1-12岁", "tags": "child, kid, elementary school student", "minor": true },
-        { "value": "13-17岁", "tags": "teenager, teen, adolescent", "minor": true },
+        { "value": "1-12岁", "tags": "child, kid, elementary school student" },
+        { "value": "13-17岁", "tags": "teenager, teen, adolescent" },
         { "value": "18-35岁", "tags": "young adult, in her early twenties" },
         { "value": "36-59岁", "tags": "middle-aged, in her forties" },
         { "value": "60-100岁", "tags": "elderly, old person, silver hair" }
@@ -150,9 +150,9 @@
       "options": [
         { "value": "上下服装", "tags": "" },
         { "value": "连体服装", "tags": "" },
-        { "value": "裸体", "tags": "nude, naked, bare body", "adultOnly": true }
+        { "value": "裸体", "tags": "nude, naked, bare body" }
       ],
-      "hint": "上下服装 = 上衣 + 下衣；连体服装 = 裙子；裸体仅限成年角色使用，可继续搭配腿部穿着"
+      "hint": "上下服装 = 上衣 + 下衣；连体服装 = 裙子；裸体可继续搭配腿部穿着"
     },
     "top": {
       "zh": "上身服装",

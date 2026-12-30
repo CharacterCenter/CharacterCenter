@@ -12,7 +12,7 @@ info(`\n  CharacterCenter 渲染进程已启动: ${url}`);
 const cleanEnv = { ...process.env };
 delete cleanEnv.ELECTRON_RUN_AS_NODE;
 
-const child = spawn(electronPath, ['.'], {
+const child = spawn(electronPath, ['.', ...process.argv.slice(2)], {
   stdio: 'inherit',
   env: { ...cleanEnv, VITE_DEV_SERVER_URL: url }
 });

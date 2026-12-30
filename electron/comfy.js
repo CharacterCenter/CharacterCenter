@@ -356,16 +356,6 @@ function waitForPrompt(cfg, promptId, clientId, onUpdate) {
 }
 
 /* =============================== 提示词构建 =============================== */
-function assertAdultOnlyParams(project) {
-  const ageOpt = ((CATS.categories.age && CATS.categories.age.options) || []).find((o) => o.value === project.age);
-  if (!ageOpt || !ageOpt.minor) return;
-  const cur = project.outfitType && typeof project.outfitType === 'object' ? project.outfitType.项 : project.outfitType;
-  const opt = ((CATS.categories.outfitType && CATS.categories.outfitType.options) || []).find((o) => o.value === cur);
-  if (opt && opt.adultOnly) {
-    throw new Error(`当前年龄段不允许使用「${opt.value}」服装类型，请改为其他服装类型或选择成年年龄段`);
-  }
-}
-
 function isDependencyMet(project, dep) {
   if (!dep) return true;
   if (Array.isArray(dep)) return dep.some((d) => isDependencyMet(project, d));
@@ -521,7 +511,6 @@ function cardLayoutPrompt(project, details) {
  * engine: 'h3' | 'sd15'
  */
 function buildPrompt({ project, settings, engine, poseBootstrap }) {
-  assertAdultOnlyParams(project);
   const type = project.角色类型 === 'cg' ? 'cg' : 'person';
   const isH3 = engine === 'h3';
   const isTurnaround = project.输出选择 === '三视图';
@@ -855,7 +844,6 @@ function buildWorkflow({ prompt, settings, project, uploads, seed }) {
 }
 /* =============================== 生成编排 =============================== */
 function assertRequiredParams(project) {
-  assertAdultOnlyParams(project);
   const missing = CATS.order.filter((k) => {
     const c = CATS.categories[k];
     if (!c.required) return false;

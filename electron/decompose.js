@@ -287,15 +287,7 @@ function normalizeAnalysis(text, project) {
   if (legs !== '有腿部可视' && outfitType !== '裸体') {
     parts.legsWear = emptyPart();
   }
-  const ageOpt = ((CATS.age && CATS.age.options) || []).find((o) => o.value === age);
-  const minor = !!(ageOpt && ageOpt.minor);
   let finalOutfit = outfitType;
-  if (minor && finalOutfit === '裸体') {
-    finalOutfit = '上下服装';
-    parts.top = emptyPart();
-    parts.bottom = emptyPart();
-    parts.skirt = emptyPart();
-  }
 
   const poseDesc = raw && raw.pose && typeof raw.pose.desc === 'string' ? raw.pose.desc.trim() : '';
   return {
