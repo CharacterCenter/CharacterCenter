@@ -175,7 +175,8 @@ const menus = [
   {
     name: '关于',
     items: [
-      { label: '软件信息', action: () => go('about') }
+      { label: '软件信息', action: () => go('about') },
+      { label: '更新日志', action: () => go('changelog') }
     ]
   }
 ];
