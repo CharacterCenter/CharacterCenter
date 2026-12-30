@@ -96,7 +96,8 @@ CharacterCenter 是开源免费的 Windows 桌面软件，安装包与源码通�
 
 | 入口 | 说明 |
 | --- | --- |
-| `CharacterCenter.exe` | **推荐**：单文件便携版，自带应用图标，无黑窗、无需安装；首次启动会解压到临时目录，约需 30–60 秒。与同级的 `CharacterCenterData` 文件夹共用工程数据，把两者一起拷贝即可带着数据换电脑使用。 |
+| `CharacterCenter-Setup-版本号.exe` | **安装版**：向导式安装程序，可自选安装目录，自动创建桌面与开始菜单快捷方式，卸载时保留工程数据。默认安装到当前用户目录（`%LocalAppData%\Programs\CharacterCenter`），工程数据保存在安装目录下的 `CharacterCenterData`。 |
+| `CharacterCenter.exe` | **免安装便携版**：单文件便携版，自带应用图标，无黑窗、无需安装；首次启动会解压到临时目录，约需 30–60 秒。与同级的 `CharacterCenterData` 文件夹共用工程数据，把两者一起拷贝即可带着数据换电脑使用。 |
 | `CharacterCenter.bat` | 源码模式双击启动，适合自行修改代码后直接运行。 |
 
 > **关于收费**：本软件为开源免费软件，请勿相信任何收费行为。任何以本软件名义要求付费下载、付费激活或付费解封的行为均与项目无关。

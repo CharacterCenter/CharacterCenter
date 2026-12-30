@@ -11,6 +11,8 @@
     "build": "vite build",
     "start": "vite build && electron .",
     "package": "vite build && electron-builder --win portable --x64",
+    "package:setup": "vite build && electron-builder --win nsis --x64",
+    "package:all": "vite build && electron-builder --win --x64",
     "gen:presets": "node scripts/gen-presets.mjs"
   },
   "build": {
@@ -30,9 +32,24 @@
     ],
     "asar": true,
     "win": {
-      "target": [{ "target": "portable", "arch": ["x64"] }],
-      "icon": "build/icon.ico",
+      "target": [
+        { "target": "portable", "arch": ["x64"] },
+        { "target": "nsis", "arch": ["x64"] }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "portable": {
       "artifactName": "CharacterCenter.exe"
+    },
+    "nsis": {
+      "artifactName": "CharacterCenter-Setup-${version}.exe",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "CharacterCenter",
+      "deleteAppDataOnUninstall": false
     }
   },
   "dependencies": {
