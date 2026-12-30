@@ -432,22 +432,27 @@ export function closeAiDialog() {
   resetAiDialog();
 }
 
-/** 选择图片：立即存入工程并记住，未重新选择前一直保留；上次生成记录继续展示直到重新生成成功 */
-export async function setAiSourceFile(file) {
-  if (!file || !state.project) return;
-  const p = cc.ai.getPath(file);
-  if (!p) {
-    notify('无法读取所选图片，请重新选择', 'error');
+/** 参考图路径失效（文件被删除或不是有效图片）时清空选择，避免拿失效路径继续生成 */
+export function clearAiSource() {
+  revokeAiSourceUrl();
+  state.ai.source = emptyAiSource();
+  state.ai.sourceDirty = false;
+}
+
+/** 选择图片：调用系统原生选图窗口，立即存入工程并记住，未重新选择前一直保留 */
+export async function pickAiSource() {
+  if (!state.project || state.ai.running) return;
+  const projectId = state.project.工程ID;
+  let sel;
+  try {
+    sel = await cc.ai.pickSource(projectId);
+  } catch (e) {
+    notify('打开选图窗口失败：' + ((e && e.message) || '未知错误'), 'error');
     return;
   }
-  const projectId = state.project.工程ID;
-  const sel = await cc.ai.selectSource({
-    projectId,
-    imagePath: p,
-    sourceName: file.name || '参考图'
-  });
   if (!state.project || state.project.工程ID !== projectId) return;
-  if (!sel || !sel.ok) {
+  if (!sel || sel.canceled) return;
+  if (!sel.ok) {
     notify('无法保存所选图片：' + ((sel && sel.message) || '未知错误'), 'error');
     return;
   }

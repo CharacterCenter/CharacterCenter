@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, protocol, net, shell, clipboard, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, protocol, net, shell, clipboard, Menu, nativeImage } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -116,6 +116,32 @@ const IMAGE_FILTERS = [
   { name: '参考图 (jpg / png)', extensions: ['jpg', 'jpeg', 'png'] },
   { name: '所有文件', extensions: ['*'] }
 ];
+
+/**
+ * 校验某个路径确实是可读的图片文件：
+ * 存在、是普通文件、非空、扩展名为 png/jpg/jpeg、且能被解码为图片。
+ * 通过返回空字符串，否则返回可直接展示给用户的错误原因。
+ */
+function imageFileError(abs) {
+  if (!abs) return '未选择图片';
+  let st;
+  try {
+    st = fs.statSync(abs);
+  } catch (e) {
+    return '找不到选择的图片文件，请重新选择';
+  }
+  if (!st.isFile()) return '选择的路径不是图片文件，请重新选择';
+  if (st.size <= 0) return '选择的图片文件为空，请重新选择';
+  const ext = path.extname(abs).toLowerCase();
+  if (!['.png', '.jpg', '.jpeg'].includes(ext)) return '仅支持 png / jpg 格式的图片';
+  try {
+    const img = nativeImage.createFromPath(abs);
+    if (!img || img.isEmpty()) return '选择的文件不是有效的图片，请重新选择';
+  } catch (e) {
+    return '选择的文件无法解析为图片，请重新选择';
+  }
+  return '';
+}
 
 /* =============================== IPC =============================== */
 function registerIpc() {
@@ -437,7 +463,15 @@ function registerIpc() {
   ipcMain.handle('ai:getRecord', async (_e, projectId) => {
     try {
       if (!projectId) return null;
-      return data.readAiRecord(String(projectId));
+      const pid = String(projectId);
+      const rec = data.readAiRecord(pid);
+      if (!rec) return null;
+      // 记录里的参考图路径若已不存在或不是有效图片，不再带回前端冒充可用参考图
+      if (rec.sourceRel) {
+        const ok = String(rec.sourceRel).startsWith(`projects/${pid}/`) && !imageFileError(data.toAbs(String(rec.sourceRel)));
+        if (!ok) rec.sourceRel = '';
+      }
+      return rec;
     } catch (e) {
       return null;
     }
@@ -445,35 +479,65 @@ function registerIpc() {
   ipcMain.handle('ai:getSelected', async (_e, projectId) => {
     try {
       if (!projectId) return null;
-      return data.readAiSelected(String(projectId));
+      const pid = String(projectId);
+      const sel = data.readAiSelected(pid);
+      if (!sel || !sel.sourceRel) return null;
+      const rel = String(sel.sourceRel);
+      // 只认本工程目录下真实存在且可解码的图片，否则视为未选择
+      if (!rel.startsWith(`projects/${pid}/`)) return null;
+      if (imageFileError(data.toAbs(rel))) return null;
+      return sel;
     } catch (e) {
       return null;
     }
   });
-  // 选择图片：立即复制到工程目录并记住，未重新选择前一直使用这张图
+  // 选择参考图：先校验路径确实是图片，再复制到工程目录并记住，未重新选择前一直使用这张图
+  function saveAiSelectedSource(projectId, abs, sourceName) {
+    if (!projectId) return { ok: false, message: '缺少工程信息' };
+    const pid = String(projectId);
+    data.readProject(pid);
+    const err = imageFileError(abs);
+    if (err) return { ok: false, message: err };
+    const ext = path.extname(abs).toLowerCase();
+    const dir = data.projectDir(pid);
+    const fileName = ['.jpg', '.jpeg'].includes(ext) ? 'ai_selected.jpg' : 'ai_selected.png';
+    const dest = path.join(dir, fileName);
+    // 先复制到目标文件并校验写入结果，再清理另一扩展名的旧文件，避免复制失败时丢掉原参考图
+    fs.copyFileSync(abs, dest);
+    if (imageFileError(dest)) {
+      try { fs.unlinkSync(dest); } catch (e) { /* ignore */ }
+      return { ok: false, message: '保存参考图失败，请重新选择' };
+    }
+    const other = fileName === 'ai_selected.png' ? 'ai_selected.jpg' : 'ai_selected.png';
+    try { fs.unlinkSync(path.join(dir, other)); } catch (e) { /* ignore */ }
+    const selected = {
+      sourceRel: `projects/${pid}/${fileName}`,
+      sourceName: sourceName ? String(sourceName) : path.basename(abs),
+      updatedAt: Date.now()
+    };
+    data.writeAiSelected(pid, selected);
+    return { ok: true, ...selected };
+  }
+
+  // 原生系统选图窗口（与软件内其他「选择图片」一致）
+  ipcMain.handle('ai:pickSource', async (_e, projectId) => {
+    const r = await dialog.showOpenDialog(mainWindow, {
+      title: '选择角色参考图（jpg / png）',
+      properties: ['openFile'],
+      filters: IMAGE_FILTERS
+    });
+    if (r.canceled || !r.filePaths.length) return { ok: false, canceled: true };
+    try {
+      return saveAiSelectedSource(projectId, r.filePaths[0], path.basename(r.filePaths[0]));
+    } catch (e) {
+      return { ok: false, message: (e && e.message) || String(e) };
+    }
+  });
+
   ipcMain.handle('ai:selectSource', async (_e, payload) => {
     try {
       const { projectId, imagePath, sourceName } = payload || {};
-      if (!projectId) return { ok: false, message: '缺少工程信息' };
-      const pid = String(projectId);
-      data.readProject(pid);
-      const abs = imagePath ? String(imagePath) : '';
-      if (!abs || !fs.existsSync(abs)) return { ok: false, message: '找不到选择的图片文件' };
-      const ext = path.extname(abs).toLowerCase();
-      if (!['.png', '.jpg', '.jpeg'].includes(ext)) return { ok: false, message: '仅支持 png / jpg 格式的图片' };
-      const dir = data.projectDir(pid);
-      const fileName = ['.jpg', '.jpeg'].includes(ext) ? 'ai_selected.jpg' : 'ai_selected.png';
-      for (const old of ['ai_selected.png', 'ai_selected.jpg']) {
-        try { fs.unlinkSync(path.join(dir, old)); } catch (e) { /* ignore */ }
-      }
-      fs.copyFileSync(abs, path.join(dir, fileName));
-      const selected = {
-        sourceRel: `projects/${pid}/${fileName}`,
-        sourceName: sourceName ? String(sourceName) : path.basename(abs),
-        updatedAt: Date.now()
-      };
-      data.writeAiSelected(pid, selected);
-      return { ok: true, ...selected };
+      return saveAiSelectedSource(projectId, imagePath ? String(imagePath) : '', sourceName);
     } catch (e) {
       return { ok: false, message: (e && e.message) || String(e) };
     }
@@ -485,9 +549,8 @@ function registerIpc() {
       let abs = '';
       if (imageRel) abs = data.toAbs(String(imageRel));
       else if (imagePath) abs = String(imagePath);
-      if (!abs || !fs.existsSync(abs)) return { ok: false, message: '找不到选择的图片文件' };
-      const ext = path.extname(abs).toLowerCase();
-      if (!['.png', '.jpg', '.jpeg'].includes(ext)) return { ok: false, message: '仅支持 png / jpg 格式的图片' };
+      const err = imageFileError(abs);
+      if (err) return { ok: false, message: err };
       const project = data.readProject(String(projectId));
       const settings = data.readSettings();
       const result = await decompose.decompose({

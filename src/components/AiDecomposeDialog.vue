@@ -22,7 +22,7 @@
         <!-- 左侧：参考图 -->
         <div class="ai-left">
           <div class="ai-source" :class="{ empty: !sourceUrl }">
-            <img v-if="sourceUrl" :src="sourceUrl" alt="参考图" draggable="false" />
+            <img v-if="sourceUrl" :src="sourceUrl" alt="参考图" draggable="false" @error="onSourceError" />
             <div v-else class="ai-source-empty">
               <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.1">
                 <rect x="3" y="4" width="18" height="16" rx="3" />
@@ -36,10 +36,7 @@
           </div>
 
           <div class="ai-src-actions">
-            <label class="btn sm primary file-btn" :class="{ disabled: busy }">
-              选择图片
-              <input ref="fileInput" type="file" accept="image/png,image/jpeg" :disabled="busy" @change="onPick" />
-            </label>
+            <button class="btn sm primary" :disabled="busy" @click="pickNew">选择图片</button>
           </div>
 
           <div class="ai-tips">
@@ -167,17 +164,17 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed } from 'vue';
 import {
   state,
   closeAiDialog,
-  setAiSourceFile,
+  pickAiSource,
+  clearAiSource,
   runAiDecompose,
   notify
 } from '../store';
 
 const cc = window.cc;
-const fileInput = ref(null);
 
 const busy = computed(() => state.ai.running);
 const result = computed(() => state.ai.result);
@@ -227,16 +224,16 @@ function onMaskClick() {
   closeAiDialog();
 }
 
-function onPick(e) {
-  const file = e.target.files && e.target.files[0];
-  if (file) setAiSourceFile(file);
-  // 允许重复选择同一文件
-  e.target.value = '';
-}
-
 function pickNew() {
   if (busy.value) return;
-  if (fileInput.value) fileInput.value.click();
+  pickAiSource();
+}
+
+// 参考图加载失败（文件已被删除/移动或不是有效图片）：清空选择并提示重新选择，不拿失效路径去生成
+function onSourceError() {
+  if (!state.ai.source || !state.ai.source.rel) return;
+  clearAiSource();
+  notify('参考图文件不存在或已损坏，请重新选择图片', 'error');
 }
 
 async function start() {
@@ -248,13 +245,6 @@ async function start() {
   await runAiDecompose();
 }
 
-// 打开对话框时重置文件选择框
-watch(
-  () => state.ai.open,
-  (v) => {
-    if (v && fileInput.value) fileInput.value.value = '';
-  }
-);
 </script>
 
 <style scoped>
@@ -407,23 +397,6 @@ watch(
 .ai-src-actions .btn {
   flex: 1;
   justify-content: center;
-}
-.file-btn {
-  position: relative;
-  overflow: hidden;
-  cursor: pointer;
-}
-.file-btn input {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  cursor: pointer;
-  width: 100%;
-  height: 100%;
-}
-.file-btn.disabled {
-  opacity: 0.5;
-  pointer-events: none;
 }
 .ai-tips {
   flex: none;
