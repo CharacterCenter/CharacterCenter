@@ -194,12 +194,6 @@
           </div>
         </div>
       </section>
-
-      <footer class="foot">
-        <div class="foot-right">
-          <span class="mono">v{{ state.info.version }}</span>
-        </div>
-      </footer>
       </div>
 
       <!-- ============ 右：欢迎 ============ -->
@@ -287,6 +281,21 @@
               </span>
               <span class="alink-go"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5" /></svg></span>
             </button>
+          </div>
+
+          <div class="side-foot">
+            <button class="update-btn" type="button" @click="go('changelog')">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2.2 8a5.8 5.8 0 1 0 1.7-4.1L2.2 5.6" />
+                <path d="M2.2 2.6v3h3" />
+                <path d="M8 4.8V8l2.3 1.5" />
+              </svg>
+              查看更新日志
+            </button>
+            <div class="side-ver">
+              <span class="sv-label">当前版本</span>
+              <span class="sv-val mono">v{{ state.info.version || '1.1.0' }}</span>
+            </div>
           </div>
         </section>
       </aside>
@@ -759,18 +768,6 @@ async function openProjectsFolder() {
   position: relative;
   padding: 0;
 }
-.welcome.is-empty .foot {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  margin: 0;
-  padding: 13px 24px 12px;
-  border-top: none;
-  background: transparent;
-  z-index: 5;
-  pointer-events: none;
-}
 
 .plist {
   display: flex;
@@ -1069,7 +1066,7 @@ async function openProjectsFolder() {
 /* ============================ 右：作者卡片 ============================ */
 .author {
   flex: none;
-  padding: 20px 30px 100px;
+  padding: 20px 30px 24px;
   border-top: 1px solid #2e2f31;
 }
 .author-head {
@@ -1174,23 +1171,55 @@ async function openProjectsFolder() {
 .alink:hover .alink-go {
   color: #ffffff;
 }
-
-/* ============================ 页脚 ============================ */
-.foot {
-  width: 100%;
-  margin: 20px 0 0;
-  padding: 13px 2px 12px;
+.side-foot {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 16px;
-  border-top: 1px solid #2a2b2e;
-  color: #7a7a7a;
-  flex: none;
+  gap: 12px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid #2e2f31;
 }
-.foot-right {
-  font-size: 11px;
-  color: #6e6e6e;
+.update-btn {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid #38393c;
+  border-radius: 4px;
+  background: #2a2b2e;
+  color: #d4d4d4;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+.update-btn:hover {
+  background: #303236;
+  border-color: #4a4b4f;
+  color: #ffffff;
+}
+.update-btn svg {
+  flex: none;
+  color: #4fc1ff;
+}
+.side-ver {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+.sv-label {
+  font-size: 11.5px;
+  color: #7d7d7d;
+}
+.sv-val {
+  font-size: 12.5px;
+  color: #b8b8b8;
 }
 
 @media (max-width: 960px) {
