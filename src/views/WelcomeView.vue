@@ -284,8 +284,8 @@
           </div>
 
           <div class="side-foot">
-            <button class="update-btn" type="button" @click="go('changelog')">
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <button class="update-link" type="button" title="查看更新日志" @click="go('changelog')">
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M2.2 8a5.8 5.8 0 1 0 1.7-4.1L2.2 5.6" />
                 <path d="M2.2 2.6v3h3" />
                 <path d="M8 4.8V8l2.3 1.5" />
@@ -294,7 +294,7 @@
             </button>
             <div class="side-ver">
               <span class="sv-label">当前版本</span>
-              <span class="sv-val mono">v{{ state.info.version || '1.1.0' }}</span>
+              <span class="sv-val mono">v{{ state.info.version || '1.1.1' }}</span>
             </div>
           </div>
         </section>
@@ -1174,37 +1174,32 @@ async function openProjectsFolder() {
 .side-foot {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
   margin-top: 18px;
-  padding-top: 16px;
+  padding-top: 14px;
   border-top: 1px solid #2e2f31;
 }
-.update-btn {
-  flex: 1;
-  min-width: 0;
-  height: 36px;
-  padding: 0 12px;
+.update-link {
+  flex: none;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 7px;
-  border: 1px solid #38393c;
-  border-radius: 4px;
-  background: #2a2b2e;
-  color: #d4d4d4;
-  font-size: 12.5px;
-  font-weight: 500;
+  gap: 5px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #9a9a9a;
+  font-size: 11.5px;
+  font-weight: 400;
+  line-height: 1.4;
   cursor: pointer;
-  transition: background 0.12s, border-color 0.12s, color 0.12s;
+  transition: color 0.12s;
 }
-.update-btn:hover {
-  background: #303236;
-  border-color: #4a4b4f;
-  color: #ffffff;
-}
-.update-btn svg {
-  flex: none;
+.update-link:hover {
   color: #4fc1ff;
+}
+.update-link svg {
+  flex: none;
 }
 .side-ver {
   flex: none;
