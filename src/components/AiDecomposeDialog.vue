@@ -9,7 +9,7 @@
           使用图片生成角色参数
           <span class="tag">本地 ComfyUI</span>
         </div>
-        <div class="ai-sub">把一张角色图识别为右侧角色参数，并为每个部件重绘单独的素材图，自动写入「我的上传」并选中</div>
+        <div class="ai-sub">把一张角色图识别为角色参数，并为每个部件重绘单独的素材图；素材生成后可按需「应用到当前工程」</div>
         <span class="spacer"></span>
         <button class="ai-close" title="关闭" :disabled="busy" @click="close">
           <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
@@ -44,9 +44,9 @@
             <ol>
               <li>本地视觉模型识别角色属性，以及头饰、发型、脸、上下装 / 裙子、腿部穿着、鞋子等部件。</li>
               <li>用 MiniMax H3 Image 以原图为参考，逐部件重绘成干净的单品素材图（约 20 秒一件）。</li>
-              <li>素材保存到工程对应上传目录，并写回右侧参数、自动选中为「我的上传」。</li>
+              <li>素材先保存到工程目录的暂存区，不会自动写入「我的上传」；在素材卡片上点击「应用到当前工程」后才会插入并选中。</li>
             </ol>
-            <div class="tip-warn">将覆盖当前工程的年龄、性别、人种、肤色、地区、身高、服装类型、腿部，以及头饰 / 发型 / 脸 / 上装 / 下装 / 裙子 / 腿部穿着 / 鞋子和动作微调；未识别到的部件会清空为「无」。</div>
+            <div class="tip-warn">生成后会更新年龄、性别、人种、肤色、地区、身高、服装类型、腿部与动作微调；头饰 / 发型 / 脸 / 上装 / 下装 / 裙子 / 腿部穿着 / 鞋子等部件素材不再自动写入工程，需要逐张点击「应用到当前工程」插入。</div>
           </div>
         </div>
 
@@ -93,7 +93,7 @@
               {{ result ? '已生成的素材（' + assetList.length + '）' : '正在生成素材（' + assetList.length + '）' }}
               <span v-if="result && result.elapsed" class="muted mini">耗时 {{ result.elapsed }} 秒</span>
             </div>
-            <div v-if="assetList.length" class="asset-grid">
+            <div v-if="assetList.length" class="asset-row">
               <div v-for="a in assetList" :key="a.rel" class="asset-card" :title="a.desc">
                 <div class="asset-img">
                   <img :src="cc.fileUrl(a.rel)" :alt="a.zh" loading="lazy" draggable="false" />
@@ -101,6 +101,16 @@
                 </div>
                 <div class="asset-name">{{ a.zh }}</div>
                 <div class="asset-desc ellipsis-2">{{ a.desc || '—' }}</div>
+                <div class="asset-foot">
+                  <button
+                    class="btn sm apply-btn"
+                    :class="{ applied: isApplied(a) }"
+                    :disabled="busy || !result || isApplied(a) || !!state.ai.applying"
+                    @click="apply(a)"
+                  >
+                    {{ isApplied(a) ? '已应用到工程' : state.ai.applying === a.key ? '应用中…' : '应用到当前工程' }}
+                  </button>
+                </div>
               </div>
             </div>
             <div v-else class="asset-empty">素材将在「识别完成」后逐个出现在这里。</div>
@@ -118,7 +128,7 @@
             </div>
             <div class="idle-title">选好图片后点击「开始生成」</div>
             <div class="idle-desc">
-              点击「选择图片」挑一张本地角色图片；选好后会一直保留，直到重新点击「选择图片」更换。生成完成后右侧参数会自动更新，所有素材都会出现在「我的上传」里并处于选中状态。
+              点击「选择图片」挑一张本地角色图片；选好后会一直保留，直到重新点击「选择图片」更换。生成完成后右侧展示识别结果与素材卡片，点击卡片上的「应用到当前工程」才会把对应素材写入「我的上传」并选中。
             </div>
           </div>
 
@@ -127,8 +137,8 @@
             <div v-if="result.analysis" class="ai-done">
               <div class="done-title">{{ showOldStyle ? '上次生成的角色参数与素材（已缓存在工程中）' : '已生成角色参数，已写入工程' }}</div>
               <div class="done-desc">
-                <template v-if="showOldStyle">右侧参数与「我的上传」中的素材都已保存在工程里，下次打开仍会保留；选择新图片并重新生成后才会覆盖。</template>
-                <template v-else>年龄、性别、人种、肤色、地区、身高、服装类型、腿部已按识别结果更新；已生成的素材已设为「我的上传」并选中。可在右侧参数列表里继续微调或替换。</template>
+                <template v-if="showOldStyle">上方是上次生成的识别结果与素材（已缓存在工程中）；素材不会自动写入工程，点击卡片上的「应用到当前工程」才会插入。</template>
+                <template v-else>年龄、性别、人种、肤色、地区、身高、服装类型、腿部已按识别结果更新；部件素材尚未写入工程，请在素材卡片上点击「应用到当前工程」按需插入。</template>
               </div>
               <div v-if="partSummary.length" class="part-lines">
                 <div v-for="p in partSummary" :key="p.key" class="part-line" :class="{ off: !p.present }">
@@ -171,6 +181,7 @@ import {
   pickAiSource,
   clearAiSource,
   runAiDecompose,
+  applyAiAsset,
   notify
 } from '../store';
 
@@ -213,6 +224,15 @@ const partSummary = computed(() => {
   if (!r || !r.analysis || !Array.isArray(r.analysis.parts)) return [];
   return r.analysis.parts;
 });
+
+function isApplied(a) {
+  return !!(a && state.ai.applied && state.ai.applied[a.key]);
+}
+
+function apply(a) {
+  if (busy.value || !result.value || isApplied(a) || state.ai.applying) return;
+  applyAiAsset(a.key);
+}
 
 function close() {
   if (busy.value) return;
@@ -518,12 +538,16 @@ async function start() {
   font-weight: 500;
   margin-right: 5px;
 }
-.asset-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
-  gap: 9px;
+.asset-row {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 6px;
 }
 .asset-card {
+  flex: 0 0 148px;
+  width: 148px;
   border: 1px solid var(--border-soft);
   border-radius: 4px;
   background: #202021;
@@ -565,6 +589,25 @@ async function start() {
   line-height: 1.45;
   padding: 0 8px 7px;
   word-break: break-word;
+}
+.asset-foot {
+  margin-top: auto;
+  padding: 0 8px 8px;
+}
+.apply-btn {
+  width: 100%;
+  justify-content: center;
+  height: 26px;
+  padding: 0 6px;
+  font-size: 11px;
+}
+.apply-btn.applied,
+.apply-btn:disabled {
+  opacity: 0.55;
+}
+.apply-btn.applied {
+  color: #9be49e;
+  border-color: rgba(63, 185, 80, 0.4);
 }
 .ellipsis-2 {
   display: -webkit-box;

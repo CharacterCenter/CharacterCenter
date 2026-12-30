@@ -542,6 +542,14 @@ function registerIpc() {
       return { ok: false, message: (e && e.message) || String(e) };
     }
   });
+  ipcMain.handle('ai:applyAsset', async (_e, payload) => {
+    try {
+      const { projectId, key } = payload || {};
+      return decompose.applyAsset({ projectId, key });
+    } catch (e) {
+      return { ok: false, message: (e && e.message) || String(e) };
+    }
+  });
   ipcMain.handle('ai:decompose', async (_e, payload) => {
     try {
       const { projectId, imagePath, imageRel, sourceName } = payload || {};

@@ -5,7 +5,7 @@
  *   1. 上传原图到 ComfyUI
  *   2. 用本地视觉语言模型（TextGenerate + qwen3.5 9B）识别角色属性与各部件描述/边界框
  *   3. 用 MiniMax H3 Image 以原图为参考，逐部件重绘成干净的单品素材图（失败时按边界框裁切兜底）
- *   4. 素材写入工程对应上传目录，并把识别结果写回工程参数（类型=上传）
+ *   4. 素材先写入工程目录下的 ai_assets 暂存区，不自动填充进工程；用户在弹窗中逐张点击「应用到当前工程」后再插入对应上传目录并选中
  */
 const fs = require('fs');
 const path = require('path');
@@ -482,6 +482,10 @@ async function decompose({ project, imageAbs, sourceLabel, settings, onEvent }) 
   const kind = project.角色类型 === 'cg' ? 'cg' : 'person';
   const partsToDraw = PART_KEYS.filter((k) => analysis.parts[k] && analysis.parts[k].present);
   const projectAbsDir = data.projectDir(projectId);
+  // 素材暂存目录：生成结果先放这里，不写入各上传目录，也不改动工程的部件参数
+  const assetsDir = path.join(projectAbsDir, 'ai_assets');
+  try { fs.rmSync(assetsDir, { recursive: true, force: true }); } catch (e) { /* ignore */ }
+  data.ensureDir(assetsDir);
   const stamp = Date.now().toString(36);
   const assets = [];
   const warnings = [];
@@ -499,11 +503,9 @@ async function decompose({ project, imageAbs, sourceLabel, settings, onEvent }) 
     const endPct = basePct + (spanPct * (i + 1)) / totalParts;
     emit({ type: 'progress', phase: `重绘「${zh}」素材（${i + 1}/${totalParts}）`, percent: Math.round(startPct), part: key, index: i + 1, total: totalParts });
 
-    const dir = path.join(projectAbsDir, c.dir);
-    data.ensureDir(dir);
     const fileName = `ai_${key}_${stamp}${i}.png`;
-    const dest = path.join(dir, fileName);
-    const rel = `${c.dir}/${fileName}`;
+    const dest = path.join(assetsDir, fileName);
+    const rel = `ai_assets/${fileName}`;
     let usedFallback = false;
     let ok = false;
 
@@ -558,8 +560,8 @@ async function decompose({ project, imageAbs, sourceLabel, settings, onEvent }) 
     emit({ type: 'progress', phase: `${zh} 素材完成`, percent: Math.round(endPct), part: key, index: i + 1, total: totalParts });
   }
 
-  // 写回工程参数
-  emit({ type: 'progress', phase: '保存生成结果到工程参数', percent: 98 });
+  // 写回角色属性参数；部件素材不自动写入工程，由「应用到当前工程」逐张插入
+  emit({ type: 'progress', phase: '保存识别出的角色属性', percent: 98 });
   const p = JSON.parse(JSON.stringify(project));
   p.age = analysis.age;
   p.gender = analysis.gender;
@@ -570,21 +572,6 @@ async function decompose({ project, imageAbs, sourceLabel, settings, onEvent }) 
   p.outfitType = { 类型: '选项', 项: analysis.outfitType };
   p.legs = { 类型: '选项', 项: analysis.legs };
   p.pose = { 类型: '无', 项: '', 微调: analysis.poseDesc || '' };
-
-  const assetByKey = {};
-  for (const a of assets) assetByKey[a.key] = a;
-  for (const key of PART_KEYS) {
-    const asset = assetByKey[key];
-    const part = analysis.parts[key];
-    if (asset) {
-      p[key] = { 类型: '上传', 项: asset.file, 微调: asset.desc || '' };
-    } else if (part && part.present) {
-      // 部件存在但素材没能生成：保留描述文字（类型=无），提示词仍会带上外观描述
-      p[key] = { 类型: '无', 项: '', 微调: part.desc || '' };
-    } else {
-      p[key] = { 类型: '无', 项: '', 微调: '' };
-    }
-  }
   const saved = data.writeProject(p);
   const elapsed = (Date.now() - t0) / 1000;
   const finishedAt = Date.now();
@@ -650,10 +637,57 @@ async function decompose({ project, imageAbs, sourceLabel, settings, onEvent }) 
   };
 }
 
+/**
+ * 把某一张素材应用到当前工程：
+ * 复制到对应上传目录，并把该部件的参数设为「上传 + 微调描述」，随后保存工程。
+ */
+function applyAsset({ projectId, key }) {
+  const pid = String(projectId || '');
+  if (!pid) throw new Error('缺少工程信息');
+  if (!key || !CATS[key] || !PART_KEYS.includes(key)) throw new Error('未知的素材类型');
+  const c = CATS[key];
+  const rec = data.readAiRecord(pid);
+  if (!rec || !Array.isArray(rec.assets)) throw new Error('没有找到生成记录，请先生成素材');
+  const asset = rec.assets.find((a) => a.key === key);
+  if (!asset || !asset.file) throw new Error('没有找到对应的素材，请重新生成');
+  const projectAbsDir = data.projectDir(pid);
+  const srcRel = String(asset.file).replace(/\\/g, '/');
+  const fileName = path.posix.basename(srcRel);
+  if (!fileName) throw new Error('素材路径无效，请重新生成');
+  const destRel = `${c.dir}/${fileName}`;
+  const srcAbs = path.join(projectAbsDir, srcRel);
+  const destAbs = path.join(projectAbsDir, destRel);
+  // 暂存区素材（ai_assets/...）复制到上传目录；旧记录或重复应用时源目的一致则只需写入参数
+  if (srcAbs !== destAbs) {
+    if (!srcRel.startsWith('ai_assets/') && !srcRel.startsWith(`${c.dir}/`)) {
+      throw new Error('素材路径无效，请重新生成');
+    }
+    if (!fs.existsSync(srcAbs) || !fs.statSync(srcAbs).isFile()) {
+      throw new Error('素材文件已不存在，请重新生成');
+    }
+    data.ensureDir(path.join(projectAbsDir, c.dir));
+    fs.copyFileSync(srcAbs, destAbs);
+  }
+  const project = data.readProject(pid);
+  project[key] = { 类型: '上传', 项: destRel, 微调: asset.desc || '' };
+  const saved = data.writeProject(project);
+  return {
+    ok: true,
+    project: saved,
+    applied: {
+      key,
+      zh: asset.zh || c.zh || key,
+      file: destRel,
+      rel: `projects/${pid}/${destRel}`
+    }
+  };
+}
+
 module.exports = {
   PART_KEYS,
   VLM_DEFAULTS,
   decompose,
+  applyAsset,
   normalizeAnalysis,
   buildRedrawPrompt
 };

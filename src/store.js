@@ -35,7 +35,9 @@ export const state = reactive({
     result: null,
     error: '',
     restored: false,
-    sourceDirty: false
+    sourceDirty: false,
+    applying: '',
+    applied: {}
   }
 });
 
@@ -362,6 +364,25 @@ function resetAiDialog() {
   state.ai.error = '';
   state.ai.restored = false;
   state.ai.sourceDirty = false;
+  state.ai.applying = '';
+  state.ai.applied = {};
+}
+
+/** 根据工程当前参数判断哪些素材已经应用过（类型=上传 且 选中文件与该素材一致） */
+function computeAiApplied(rec) {
+  const out = {};
+  const project = state.project;
+  if (!rec || !Array.isArray(rec.assets) || !project) return out;
+  for (const a of rec.assets) {
+    const c = CATS[a.key];
+    if (!c || !a.file) continue;
+    const fileName = String(a.file).replace(/\\/g, '/').split('/').pop();
+    const cur = project[a.key];
+    if (cur && cur.类型 === '上传' && (cur.项 === `${c.dir}/${fileName}` || cur.项 === a.file)) {
+      out[a.key] = true;
+    }
+  }
+  return out;
 }
 
 /** 用工程里缓存的生成记录回填对话框（不动当前参考图） */
@@ -404,7 +425,10 @@ export async function openAiDialog() {
   // 加载期间对话框已关闭、切换工程或开始运行：放弃回填
   if (!state.ai.open || !state.project || state.project.工程ID !== projectId || state.ai.running) return;
   const hasRecord = !!(rec && rec.analysis && Array.isArray(rec.assets));
-  if (hasRecord) applyAiRecord(rec);
+  if (hasRecord) {
+    applyAiRecord(rec);
+    state.ai.applied = computeAiApplied(rec);
+  }
   // 参考图：优先展示已选择的图片（未重新选择前一直保留）；旧记录只有记录自带参考图时回退使用
   if (sel && sel.sourceRel) {
     state.ai.source = {
@@ -513,6 +537,7 @@ export async function runAiDecompose() {
       const rec = await cc.ai.getRecord(state.project.工程ID);
       if (rec && rec.analysis && Array.isArray(rec.assets)) {
         applyAiRecord(rec);
+        state.ai.applied = computeAiApplied(rec);
         state.ai.sourceDirty = true;
       }
     } catch (e) { /* ignore */ }
@@ -527,7 +552,35 @@ export async function runAiDecompose() {
   state.ai.percent = 100;
   state.ai.assets = r.assets || [];
   state.ai.sourceDirty = false;
-  notify(`已生成角色参数：更新参数并写入 ${state.ai.assets.length} 个素材`, 'success');
+  state.ai.applied = {};
+  notify(`已生成角色参数：识别结果已更新，可逐个素材点击「应用到当前工程」`, 'success');
+}
+
+/** 把一张素材应用到当前工程：写入对应上传目录并设为该部件的上传项，随后保存工程 */
+export async function applyAiAsset(key) {
+  if (!state.project || state.ai.running) return false;
+  if (state.ai.applying) return false;
+  const projectId = state.project.工程ID;
+  state.ai.applying = key;
+  try {
+    const r = await cc.ai.applyAsset({ projectId, key });
+    if (!state.project || state.project.工程ID !== projectId) return false;
+    if (!r || !r.ok) {
+      notify('应用素材失败：' + ((r && r.message) || '未知错误'), 'error');
+      return false;
+    }
+    state.project = r.project;
+    state.snapshot = JSON.stringify(r.project);
+    state.uploads = {};
+    state.ai.applied = { ...state.ai.applied, [key]: true };
+    notify(`「${(r.applied && r.applied.zh) || key}」素材已应用到当前工程`, 'success');
+    return true;
+  } catch (e) {
+    notify('应用素材失败：' + ((e && e.message) || '未知错误'), 'error');
+    return false;
+  } finally {
+    state.ai.applying = '';
+  }
 }
 
 /* =============================== 生成 =============================== */

@@ -81,6 +81,7 @@ const api = {
       }
     },
     decompose: (payload) => ipcRenderer.invoke('ai:decompose', payload),
+    applyAsset: (payload) => ipcRenderer.invoke('ai:applyAsset', payload),
     getRecord: (projectId) => ipcRenderer.invoke('ai:getRecord', projectId),
     getSelected: (projectId) => ipcRenderer.invoke('ai:getSelected', projectId),
     pickSource: (projectId) => ipcRenderer.invoke('ai:pickSource', projectId),
