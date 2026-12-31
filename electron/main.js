@@ -635,6 +635,12 @@ app.whenReady().then(() => {
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
+}).catch((e) => {
+  // 启动初始化失败时不能静默退出：把真实错误弹出来，方便定位问题
+  try {
+    dialog.showErrorBox('CharacterCenter 启动失败', (e && e.stack) || String(e));
+  } catch (_) { /* 对话框不可用时忽略 */ }
+  app.exit(1);
 });
 
 app.on('window-all-closed', () => {

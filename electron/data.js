@@ -77,12 +77,29 @@ function ensureDir(dir) {
   fs.mkdirSync(dir, { recursive: true });
 }
 
+// 目录是否可写：能创建且能在其中写入并删除探针文件。
+function isWritableDir(dir) {
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    const probe = path.join(dir, '.cc_write_test');
+    fs.writeFileSync(probe, '');
+    fs.unlinkSync(probe);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
 function init(app) {
   // 便携版 exe 运行时会设置 PORTABLE_EXECUTABLE_FILE 指向用户实际双击的 exe，
   // 优先以它所在目录为运行目录，保证 CharacterCenterData 与 exe 同目录、数据不随临时解压目录丢失。
+  // 安装到无写权限位置（如 Program Files）时，回退到用户数据目录，避免启动即崩。
   const exePath = process.env.PORTABLE_EXECUTABLE_FILE || app.getPath('exe');
   runDir = app.isPackaged ? path.dirname(exePath) : app.getAppPath();
-  dataRoot = path.join(runDir, 'CharacterCenterData');
+  const preferred = path.join(runDir, 'CharacterCenterData');
+  dataRoot = isWritableDir(preferred)
+    ? preferred
+    : path.join(app.getPath('userData'), 'CharacterCenterData');
   ensureDir(path.join(dataRoot, 'projects'));
   ensureDir(path.join(dataRoot, 'predefined'));
   ensureDir(path.join(dataRoot, 'predefined', 'person'));

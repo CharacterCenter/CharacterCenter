@@ -294,7 +294,7 @@
             </button>
             <div class="side-ver">
               <span class="sv-label">当前版本</span>
-              <span class="sv-val mono">v{{ state.info.version || '1.1.1' }}</span>
+              <span class="sv-val mono">v{{ state.info.version || '1.1.2' }}</span>
             </div>
           </div>
         </section>

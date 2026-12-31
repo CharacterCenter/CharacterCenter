@@ -4,6 +4,15 @@
 
 export const CHANGELOG = [
   {
+    version: '1.1.2',
+    date: '2026-12-31',
+    title: '安装版启动兼容性修复',
+    items: [
+      '修复安装版在无写入权限的安装目录（如 Program Files，或安装时选择「为所有用户安装」）启动失败的问题：数据目录不可写时自动回退到用户数据目录（%APPDATA%/CharacterCenter/CharacterCenterData）。',
+      '启动初始化失败时弹出错误提示，不再静默退出。'
+    ]
+  },
+  {
     version: '1.1.1',
     date: '2026-12-31',
     title: '起始页更新日志入口样式优化',
