@@ -4,6 +4,16 @@
 
 export const CHANGELOG = [
   {
+    version: '1.1.3',
+    date: '2026-12-31',
+    title: '虚拟显示器环境黑屏兼容与启动器完善',
+    items: [
+      '默认关闭 Chromium 沙箱：修复在装有向日葵等虚拟显示器驱动的 Windows 机器上，GPU 进程反复崩溃导致窗口启动后一直黑屏的问题；需要恢复沙箱时设置环境变量 CC_KEEP_SANDBOX=1 即可。',
+      'CharacterCenter.bat 启动前同时检查 dist/index.html 与 dist/assets 是否完整，缺失或构建产物不完整时自动重新构建前端。',
+      '.npmrc 补全 Electron 二进制镜像（electron_mirror），避免换机部署时 npm install 下载 Electron 失败。'
+    ]
+  },
+  {
     version: '1.1.2',
     date: '2026-12-31',
     title: '安装版启动兼容性修复',

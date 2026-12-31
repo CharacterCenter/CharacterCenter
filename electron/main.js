@@ -16,6 +16,13 @@ const DEV_URL = process.env.VITE_DEV_SERVER_URL || '';
 let mainWindow = null;
 const jobs = new Map(); // projectId -> jobId
 
+// 兼容性：部分 Windows 机器（如装有向日葵等虚拟显示器驱动）下，Chromium 沙箱会导致
+// GPU 进程反复崩溃、渲染进程被终止，窗口启动后一直黑屏。本应用只加载本地内容，
+// 默认关闭 Chromium 沙箱以规避该问题；如需恢复沙箱，设置环境变量 CC_KEEP_SANDBOX=1 即可。
+if (process.env.CC_KEEP_SANDBOX !== '1') {
+  app.commandLine.appendSwitch('no-sandbox');
+}
+
 protocol.registerSchemesAsPrivileged([
   {
     scheme: 'ccfile',
