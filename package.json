@@ -42,7 +42,7 @@
       "artifactName": "CharacterCenter.exe"
     },
     "nsis": {
-      "artifactName": "CharacterCenter-Setup-18x解禁版${version}.exe",
+      "artifactName": "CharacterCenter-Setup-${version}.exe",
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,

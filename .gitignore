@@ -6,6 +6,5 @@ CharacterCenterData/
 .DS_Store
 Thumbs.db
 .workbuddy/
-release/
-release2/
+release*/
 CharacterCenter.exe
