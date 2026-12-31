@@ -50,6 +50,22 @@
 
       <!-- 右：动作调整控件 -->
       <aside class="pe-panel scroll">
+        <section class="panel-sec desc-sec">
+          <div class="sec-head">
+            <span class="sec-t">动作描述</span>
+            <span class="spacer"></span>
+            <span class="axis-hint">可选 · 建议英文</span>
+          </div>
+          <input
+            v-model="desc"
+            class="input desc-input"
+            maxlength="120"
+            placeholder="如：running forward, right knee raised, left arm back"
+            @keydown.stop
+          />
+          <div class="desc-tip">会写进生成提示词，复杂动作（扭转、交叉、跑跳）建议补一句；留空也会按关节角度自动描述。</div>
+        </section>
+
         <section class="panel-sec">
           <div class="sec-head">
             <span class="sec-t">镜头控制</span>
@@ -158,6 +174,7 @@ const ready = ref(false);
 const glError = ref('');
 const saving = ref(false);
 const name = ref('');
+const desc = ref('');
 const openGroup = ref('torso');
 
 const joints = reactive(defaultJoints());
@@ -180,13 +197,14 @@ function cloneJoints(src) {
 }
 
 function stateString() {
-  return JSON.stringify({ name: name.value.trim(), joints, camera });
+  return JSON.stringify({ name: name.value.trim(), desc: desc.value.trim(), joints, camera });
 }
 
 function loadInitial() {
   const p = state.poseEditing;
   if (p) {
     name.value = p.name || '';
+    desc.value = typeof p.desc === 'string' ? p.desc : '';
     const j = cloneJoints(p.joints);
     for (const key of Object.keys(j)) Object.assign(joints[key], j[key]);
     const c = p.camera || {};
@@ -299,10 +317,11 @@ async function onSave() {
   if (!rig || saving.value) return;
   saving.value = true;
   try {
-    const thumb = rig.snapshot(800, 1000);
+    const thumb = rig.snapshot(960, 1200);
     const payload = {
       id: state.poseEditing ? state.poseEditing.id : null,
       name: name.value.trim() || '未命名动作',
+      desc: desc.value.trim(),
       joints: JSON.parse(JSON.stringify(joints)),
       camera: { yaw: camera.yaw, pitch: camera.pitch, dist: camera.dist },
       thumb
@@ -381,6 +400,16 @@ async function onBack() {
 .input:focus {
   border-color: var(--accent);
   background: #24262a;
+}
+.desc-sec .desc-input {
+  width: 100%;
+  max-width: none;
+}
+.desc-tip {
+  margin-top: 8px;
+  font-size: 11.5px;
+  line-height: 1.7;
+  color: #8f949b;
 }
 .pe-head .btn {
   height: 30px;

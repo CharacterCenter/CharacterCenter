@@ -9,6 +9,7 @@ const WebSocket = require('ws');
 const data = require('./data');
 const presets = require('./presets');
 const posesLib = require('./poses');
+const poseDesc = require('./pose-desc');
 
 const CATS = data.CATS;
 const GEN_TIMEOUT = 10 * 60 * 1000;
@@ -403,6 +404,7 @@ function resolveImageParam(project, key) {
     res.presetId = String(v.项);
     res.name = p ? p.name : '动作已删除';
     res.abs = p && p.abs ? p.abs : '';
+    if (p) res.poseItem = { name: p.name || '', desc: p.desc || '', joints: p.joints || {} };
     if (p && !p.abs) res.name = '动作缺少预览图';
   } else {
     res.source = 'none';
@@ -609,6 +611,15 @@ function buildPrompt({ project, settings, engine, poseBootstrap }) {
     }
   }
 
+  // 动作库动作：把关节角度换算成英文姿态描述，写进提示词（复杂动作只靠一张预览图容易跟不准）
+  let poseText = '';
+  const poseLibItem = details.pose && details.pose.poseItem;
+  if (poseLibItem) {
+    const userDesc = String(poseLibItem.desc || '').replace(/\s+/g, ' ').trim();
+    const autoDesc = poseDesc.describe(poseLibItem.joints || {});
+    poseText = [userDesc, autoDesc].filter(Boolean).join('; ').slice(0, 400);
+  }
+
   // MiniMax H3：有实际图片文件的参考图按固定顺序接入工作流（对应提示词里的 <Picture n>）
   const bootAbs =
     poseBootstrap && poseBootstrap.abs && fs.existsSync(poseBootstrap.abs) ? String(poseBootstrap.abs) : '';
@@ -663,6 +674,7 @@ function buildPrompt({ project, settings, engine, poseBootstrap }) {
     parts.push(cardLayoutPrompt(project, details));
   }
 
+  if (poseText && !h3Refs.some((r) => r.key === 'pose' || r.key === 'poseBoot')) parts.push('pose details: ' + poseText);
   let positive = parts.join(', ').replace(/\s*,\s*/g, ', ').replace(/(,\s*)+/g, ', ').trim();
   if (h3Refs.length) {
     const poseIdx = h3Refs.findIndex((r) => r.key === 'pose');
@@ -672,7 +684,7 @@ function buildPrompt({ project, settings, engine, poseBootstrap }) {
     const desc = h3Refs
       .map((r, i) => {
         if (r.key === 'poseBoot') {
-          return `<Picture ${i + 1}> is the character (same identity, hairstyle and outfit) in the EXACT body pose required for all three full-body views${bootDesc ? `: ${bootDesc}` : ''}; copy that exact body pose, torso lean and limb positions into the output views; do not change it to a neutral standing pose`;
+          return `<Picture ${i + 1}> is the character (same identity, hairstyle and outfit) in the EXACT body pose required for all three full-body views${bootDesc ? `: ${bootDesc}` : ''}${poseText ? ` (pose details: ${poseText})` : ''}; copy that exact body pose, torso lean and limb positions into the output views; do not change it to a neutral standing pose`;
         }
         if (r.key === 'pose') {
           // 三视图 / 角色卡自带多机位，不能要求参考图机位一致，只约束姿势本身
@@ -681,7 +693,7 @@ function buildPrompt({ project, settings, engine, poseBootstrap }) {
             r.source === 'poseLib'
               ? 'a 3D pose mannequin used ONLY as the body pose reference (ignore its mannequin material, style and background)'
               : 'the pose reference picture';
-          return `<Picture ${i + 1}> is ${what}: copy its exact body pose, action, torso lean and limb positions${cam}; do not copy its identity or clothing`;
+          return `<Picture ${i + 1}> is ${what}: copy its exact body pose, action, torso lean and limb positions${cam}${poseText ? ` (pose details: ${poseText})` : ''}; do not copy its identity or clothing`;
         }
         return `<Picture ${i + 1}> is the ${H3_REF_LABELS[r.key] || r.zh + ' reference'}`;
       })

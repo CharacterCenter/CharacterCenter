@@ -17,7 +17,7 @@
           </div>
           <div class="intro-cur">
             <div class="cur-label">当前版本</div>
-            <div class="cur-ver mono">v{{ state.info.version || '1.1.4' }}</div>
+            <div class="cur-ver mono">v{{ state.info.version || '1.1.5' }}</div>
           </div>
         </section>
 

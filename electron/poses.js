@@ -50,6 +50,7 @@ function readIndex() {
         createdAt: p.createdAt || '',
         updatedAt: p.updatedAt || p.createdAt || '',
         preview: p.preview || '',
+        desc: cleanDesc(p.desc),
         joints: p.joints && typeof p.joints === 'object' ? p.joints : {},
         camera: p.camera && typeof p.camera === 'object' ? p.camera : {}
       }));
@@ -61,6 +62,12 @@ function readIndex() {
 function writeIndex(list) {
   fs.mkdirSync(root, { recursive: true });
   fs.writeFileSync(indexFile(), JSON.stringify(list, null, 2), 'utf8');
+}
+
+/** 动作描述（可选，写进生成提示词，帮助模型还原复杂动作） */
+function cleanDesc(s) {
+  const v = String(s == null ? '' : s).replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return v.slice(0, 120);
 }
 
 function cleanName(name) {
@@ -136,6 +143,7 @@ function save(payload) {
   }
   item.name = cleanName(p.name);
   item.updatedAt = now;
+  if (p.desc !== undefined) item.desc = cleanDesc(p.desc);
   item.joints = cleanJoints(p.joints);
   item.camera = cleanCamera(p.camera);
   const prev = writePreview(item.id, p.thumb);

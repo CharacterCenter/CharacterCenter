@@ -405,13 +405,36 @@ export class PoseRig {
     this.applyCamera(next, false);
   }
 
-  /** 导出当前视图为 PNG dataURL（固定 4:5 竖图，用于动作库卡片） */
+  /** 导出当前视图为 PNG dataURL（固定 4:5 竖图，用于动作库卡片与生成参考图） */
   snapshot(w = 800, h = 1000) {
     if (this.disposed) return '';
     const oldW = this._w || 1;
     const oldH = this._h || 1;
     const oldPR = this.renderer.getPixelRatio();
     const oldAspect = this.camera.aspect;
+    const oldPos = this.camera.position.clone();
+    const oldQuat = this.camera.quaternion.clone();
+
+    // 自动取景：按当前姿势的包围球重新算镜头，保证大幅动作（跳跃、抬腿、张开双臂）在 4:5 预览里也完整入画，
+    // 不会被屏幕比例更宽的交互窗口「看着完整、保存却裁掉四肢」。
+    this.root.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(this.root);
+    const sphere = box.getBoundingSphere(new THREE.Sphere());
+    const center = sphere.center.clone();
+    const radius = Math.max(sphere.radius, 0.5) * 1.06;
+
+    const vFov = THREE.MathUtils.degToRad(this.camera.fov);
+    const hFov = 2 * Math.atan(Math.tan(vFov / 2) * (w / h));
+    const dist = Math.max(radius / Math.sin(vFov / 2), radius / Math.sin(hFov / 2));
+    const yaw = THREE.MathUtils.degToRad(this.cameraState.yaw);
+    const pitch = THREE.MathUtils.degToRad(this.cameraState.pitch);
+    this.camera.position.set(
+      center.x + dist * Math.cos(pitch) * Math.sin(yaw),
+      center.y + dist * Math.sin(pitch),
+      center.z + dist * Math.cos(pitch) * Math.cos(yaw)
+    );
+    this.camera.lookAt(center);
+    this.camera.updateMatrixWorld(true);
 
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(w, h, false);
@@ -423,7 +446,10 @@ export class PoseRig {
     this.renderer.setPixelRatio(oldPR);
     this.renderer.setSize(oldW, oldH, false);
     this.camera.aspect = oldAspect;
+    this.camera.position.copy(oldPos);
+    this.camera.quaternion.copy(oldQuat);
     this.camera.updateProjectionMatrix();
+    this.camera.updateMatrixWorld(true);
     this.requestRender();
     return url;
   }
