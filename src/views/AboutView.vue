@@ -19,7 +19,7 @@
             </div>
             <div class="hero-desc">AI 角色中心 —— 通过参考图与参数搭配，生成角色设定图、三视图等美术资产（本地 ComfyUI 引擎）。</div>
             <div class="hero-tags">
-              <span class="htag">版本 {{ state.info.version || '1.1.5' }}</span>
+              <span class="htag">版本 {{ state.info.version || '1.1.6' }}</span>
               <span class="htag">Electron {{ state.info.electron || '-' }}</span>
               <span class="htag">GPL-3.0 License</span>
             </div>

@@ -578,7 +578,7 @@ function buildPrompt({ project, settings, engine, poseBootstrap }) {
         微调: r.refine || '',
         提示词片段: tagsText
       };
-      if (key === 'pose' && r.abs) refs.pose = { abs: r.abs, category: key, name: r.name };
+      if (key === 'pose' && r.abs) refs.pose = { abs: r.abs, category: key, name: r.name, source: r.source };
       if (APPEARANCE_PRIORITY.includes(key) && r.abs) {
         if (!refs.appearance || APPEARANCE_PRIORITY.indexOf(key) < APPEARANCE_PRIORITY.indexOf(refs.appearance.category)) {
           refs.appearance = { abs: r.abs, category: key, name: r.name };
@@ -684,7 +684,11 @@ function buildPrompt({ project, settings, engine, poseBootstrap }) {
     const desc = h3Refs
       .map((r, i) => {
         if (r.key === 'poseBoot') {
-          return `<Picture ${i + 1}> is the character (same identity, hairstyle and outfit) in the EXACT body pose required for all three full-body views${bootDesc ? `: ${bootDesc}` : ''}${poseText ? ` (pose details: ${poseText})` : ''}; copy that exact body pose, torso lean and limb positions into the output views; do not change it to a neutral standing pose`;
+          const tail = `${bootDesc ? `: ${bootDesc}` : ''}${poseText ? ` (pose details: ${poseText})` : ''}`;
+          if (isTurnaround || isCard) {
+            return `<Picture ${i + 1}> is the character (same identity, hairstyle and outfit) in the EXACT body pose required for all three full-body views${tail}; copy that exact body pose, torso lean and limb positions into the output views; do not change it to a neutral standing pose`;
+          }
+          return `<Picture ${i + 1}> is the character (same identity, hairstyle and outfit) in the EXACT body pose required for the output image${tail}; copy that exact body pose, torso lean and limb positions into the output image; do not change it to a neutral standing pose`;
         }
         if (r.key === 'pose') {
           // 三视图 / 角色卡自带多机位，不能要求参考图机位一致，只约束姿势本身
@@ -704,7 +708,9 @@ function buildPrompt({ project, settings, engine, poseBootstrap }) {
       const dText = bootDesc ? ` (${bootDesc})` : '';
       poseRule = isTurnaround
         ? ` All three views must reproduce the EXACT body pose of the character in <Picture ${bootPic}>${dText} (same action, torso lean and arm/leg positions in the front, side and back view); do not replace it with a neutral standing pose.`
-        : ` In the three full-body views on the left of the card, the character must reproduce the EXACT body pose of the character in <Picture ${bootPic}>${dText} (same action, torso lean and limb positions); do not replace it with a neutral standing pose.`;
+        : isCard
+          ? ` In the three full-body views on the left of the card, the character must reproduce the EXACT body pose of the character in <Picture ${bootPic}>${dText} (same action, torso lean and limb positions); do not replace it with a neutral standing pose.`
+          : ` The character must reproduce the EXACT body pose of the character in <Picture ${bootPic}>${dText} (same action, torso lean and limb positions); do not replace it with a neutral standing pose.`;
     } else if (posePic) {
       poseRule = isTurnaround
         ? ` All three views must use the EXACT SAME body pose shown in <Picture ${posePic}> as the character (same action, torso lean and arm/leg positions in the front, side and back view); do not replace it with a neutral standing pose.`
@@ -748,6 +754,21 @@ function buildPrompt({ project, settings, engine, poseBootstrap }) {
           : 'Photorealistic, natural skin texture, soft even studio lighting, ') +
         'entire figures visible from head to toe, no text, no labels, no watermark. ' +
         `Do not make the character stand straight; keep the dynamic pose in every view — the front, side and back views must all repeat the same body pose as <Picture ${bootPic}>.`;
+    }
+    if (bootPic && !isTurnaround && !isCard) {
+      // 单张全身图两阶段：第 2 步以动作参考图为唯一参考重绘，用短提示词把姿势约束压到最强
+      const look = lookBits
+        .filter((s) => s && !/^no\s/i.test(s.trim()))
+        .slice(0, 4)
+        .join(', ');
+      positive =
+        `Create a full-body character reference image of the exact character in <Picture ${bootPic}>: copy the character's exact body pose, action, torso lean and limb positions from <Picture ${bootPic}>${bootDesc ? ': ' + bootDesc : ''}${poseText ? ` (pose details: ${poseText})` : ''}. ` +
+        `Keep the same face, hairstyle, body proportions and outfit as <Picture ${bootPic}>${look ? ' (' + look + ')' : ''}. ` +
+        (type === 'cg'
+          ? 'Anime style, clean cel shading, clean lineart, vibrant colors, detailed eyes, '
+          : 'Photorealistic, natural skin texture, soft even studio lighting, ') +
+        'entire figure visible from head to toe, plain light gray background, no text, no labels, no watermark. ' +
+        `Do not change the pose to a neutral standing pose; keep the exact dynamic pose of <Picture ${bootPic}>.`;
     }
   }
   let negative = '';
@@ -1028,12 +1049,18 @@ async function generate({ project, settings, onUpdate }) {
   let workflow;
   let usedRefs = [];
   let bootstrapNote = '';
+  let stage2Tag = '';
 
   if (scheme === 'h3') {
     let poseBootstrapPath = '';
     const hasPoseRef = !!(prompt.refs && prompt.refs.pose && prompt.refs.pose.abs && fs.existsSync(prompt.refs.pose.abs));
     const isMultiView = project.输出选择 === '三视图';
-    if (hasPoseRef && isMultiView) {
+    const isSingleView = project.输出选择 === '全身正视图';
+    const poseSource = prompt.refs && prompt.refs.pose ? prompt.refs.pose.source : '';
+    // 三视图：任何动作参考都走两阶段（单张动作图 → 多视图）
+    // 单张全身图：仅动作库动作走两阶段（先出单张动作图，再以它为唯一参考重绘）
+    const wantsTwoStage = hasPoseRef && (isMultiView || (isSingleView && poseSource === 'poseLib'));
+    if (wantsTwoStage) {
       // 第 1 步：先用动作参考图生成一张单张全身图（单图对动作遵循最好）
       notify('第 1/2 步：生成动作参考图', 3);
       const singleProject = Object.assign({}, project, { 输出选择: '全身正视图' });
@@ -1079,8 +1106,11 @@ async function generate({ project, settings, onUpdate }) {
         engine: 'h3',
         poseBootstrap: { abs: poseBootstrapPath, name: `${poseName}（动作参考图）`, desc: poseDesc }
       });
-      bootstrapNote = '先生成动作参考图（单张全身图），再按该动作生成多视图';
-      notify('第 2/2 步：生成多视图', 45);
+      bootstrapNote = isMultiView
+        ? '先生成动作参考图（单张全身图），再按该动作生成多视图'
+        : '先生成动作参考图（单张全身图），再以它为唯一参考重绘全身图';
+      stage2Tag = isMultiView ? '多视图 2/2' : '重绘 2/2';
+      notify(isMultiView ? '第 2/2 步：生成多视图' : '第 2/2 步：重绘全身图', 45);
     }
     const refs = prompt.h3Refs || [];
     const h3Uploads = [];
@@ -1119,14 +1149,14 @@ async function generate({ project, settings, onUpdate }) {
   }
 
   notify(
-    scheme === 'h3' ? (bootstrapNote ? '提交多视图任务到 ComfyUI（第 2/2 步）' : '提交任务到 ComfyUI（MiniMax H3 Image）') : '提交任务到 ComfyUI（SD1.5）',
+    scheme === 'h3' ? (bootstrapNote ? `提交任务到 ComfyUI（${stage2Tag}）` : '提交任务到 ComfyUI（MiniMax H3 Image）') : '提交任务到 ComfyUI（SD1.5）',
     bootstrapNote ? 51 : 7
   );
   const submitted = await submitPrompt(cfg, workflow, clientId);
   const promptId = submitted.prompt_id;
 
   const { image } = await waitForPrompt(cfg, promptId, clientId, ({ phase, percent }) => {
-    if (bootstrapNote) onUpdate({ phase: `${phase}（多视图 2/2）`, percent: Math.round(52 + (percent * 46) / 100) });
+    if (bootstrapNote) onUpdate({ phase: `${phase}（${stage2Tag}）`, percent: Math.round(52 + (percent * 46) / 100) });
     else onUpdate({ phase, percent });
   });
 
